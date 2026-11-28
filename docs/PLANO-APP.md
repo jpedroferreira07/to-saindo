@@ -352,4 +352,9 @@ O "PiAgent" é o **pi** (pi-mono, agente de código com SDK em TypeScript). Font
 - **Não consta na documentação:** versão mínima do Node e o fluxo de login OAuth.
 - **Risco ainda não confirmado:** uma issue do pi relata que a assinatura Claude Pro deixou de valer em apps de terceiros e passou a cobrar "extra usage". Não consegui ler a issue. **Por isso o teste de 5 minutos abaixo vem antes de escrever o worker.**
 
+**Ordem de configuração (decidida em 28/11, 12h55): primeiro o Supabase, depois o PiAgent.**
+1. Supabase → Authentication → **Sign In / Providers** → **Email**: desligar **Confirm email** e, se quiser, subir **Minimum password length** para 8 (o app já exige 8). Salvar.
+2. Criar uma conta de teste pelo app (ícone de pessoa no topo) e conferir que aparece em Authentication → Users.
+3. Só então o teste do PiAgent abaixo.
+
 **Teste de 5 minutos (quem vai rodar o worker):** instalar o pacote, rodar `pi`, fazer `/login` com Anthropic e pedir "responda apenas OK". Se responder sem erro de cobrança, seguimos com o worker; se pedir "extra usage" ou recusar, o agente usa a chave da Claude API (já prevista) e o plano B por regra continua valendo.
