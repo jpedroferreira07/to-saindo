@@ -1414,9 +1414,6 @@ textarea {
     background: var(--fundo);
     border-left: 1px solid var(--linha-neutra);
   }
-  .app:has(.painel-mapa.painel-troca--ativo) .fab {
-    right: calc(var(--lateral) + 20px);
-  }
   .painel-mapa .mapa-cima {
     right: calc(var(--lateral) + 12px);
   }
@@ -1526,8 +1523,9 @@ textarea {
   height: var(--topo);
   display: flex;
   align-items: center;
-  gap: 20px;
-  padding: 0 clamp(12px, 3vw, 28px);
+  gap: 24px;
+  /* Mesmas bordas e espaçamentos do topo da tela inicial (.bv-nav__miolo): conteúdo limitado a 1240px e centralizado */
+  padding: 0 max(clamp(16px, 4vw, 40px), calc((100% - 1240px) / 2 + clamp(16px, 4vw, 40px)));
   background: color-mix(in srgb, var(--cor-fundo) 82%, transparent);
   border-bottom: 1px solid var(--linha-neutra);
   z-index: 30;
@@ -2260,7 +2258,7 @@ textarea {
 .fab {
   position: fixed;
   z-index: 25;
-  right: clamp(12px, 3vw, 28px);
+  left: clamp(12px, 3vw, 28px);
   bottom: calc(var(--abas) + 20px);
   display: inline-flex;
   align-items: center;
