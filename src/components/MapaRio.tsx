@@ -131,6 +131,8 @@ export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, 
   const caixa = useRef<HTMLDivElement>(null);
   const mapa = useRef<MapaGL | null>(null);
   const [pronto, setPronto] = useState(false);
+  // O mapa só aparece depois de desenhar o primeiro quadro já com as cores do tema (senão o estilo claro de fábrica pisca na tela).
+  const [revelado, setRevelado] = useState(false);
   // Valores que os ouvintes do mapa precisam ler sempre atualizados, sem recriar o mapa.
   const aoSelecionar = useRef(onSelecionar);
   const aoErro = useRef(onErro);
@@ -158,6 +160,7 @@ export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, 
   useEffect(() => {
     if (!caixa.current) return;
     let vivo = true;
+    let espera = 0;
     const c = lerCores(tema);
     cores.current = c;
     const m = new maplibregl.Map({
@@ -275,6 +278,14 @@ export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, 
           m.on("mouseenter", camada, () => (m.getCanvas().style.cursor = "pointer"));
           m.on("mouseleave", camada, () => (m.getCanvas().style.cursor = ""));
         }
+        // Reaplica as cores com todas as camadas no lugar e só mostra o mapa depois do primeiro quadro desenhado com elas (ou, no máximo, em 1,5 s).
+        aplicarEstiloDoMapa(m);
+        const mostrar = () => {
+          if (vivo) setRevelado(true);
+        };
+        m.once("render", () => requestAnimationFrame(() => requestAnimationFrame(mostrar)));
+        m.triggerRepaint();
+        espera = window.setTimeout(mostrar, 1500);
         setPronto(true);
       } catch {
         if (vivo) aoErro.current();
@@ -283,6 +294,8 @@ export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, 
 
     return () => {
       vivo = false;
+      window.clearTimeout(espera);
+      setRevelado(false);
       const centro = m.getCenter();
       vista.current = { center: [centro.lng, centro.lat], zoom: m.getZoom(), pitch: m.getPitch(), bearing: m.getBearing() };
       setPronto(false);
@@ -415,7 +428,7 @@ export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, 
   return (
     <div className="mapa" role="region" aria-label="Mapa do Rio de Janeiro com as ocorrências. A lista completa e acessível está na aba Feed.">
       {/* O estilo base do mapa nasce claro e só é recolorido no "load": a tela fica escondida até lá, para o mapa nunca piscar branco. */}
-      <div ref={caixa} className={pronto ? "mapa__tela mapa__tela--pronta" : "mapa__tela"} />
+      <div ref={caixa} className={revelado ? "mapa__tela mapa__tela--pronta" : "mapa__tela"} />
       {rota && (modo === "metro" || modo === "barca") && <div key={modo} className={`mapa__clima mapa__clima--${modo}`} aria-hidden="true" />}
       {escolhendoLocal && (
         <div className="mapa__alfinete" aria-hidden="true">
