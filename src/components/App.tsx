@@ -9,17 +9,17 @@ import { apagarDadosLocais } from "@/lib/dispositivo";
 import type { Evento } from "@/lib/eventos";
 import { bairroPorSlug, filtrarEventos, lerFiltros, paraQuery, slugDoBairro, type Aba, type Filtros } from "@/lib/filtros";
 import { dentroDoRio, type LatLng } from "@/lib/geo";
-import { modoPorId, type ModoId } from "@/lib/modos";
+import { MODOS, modoPorId, type ModoId } from "@/lib/modos";
 import { GerenteDeSom } from "@/lib/som";
 import { useOcorrencias } from "@/lib/useOcorrencias";
 import { BAIRROS } from "@/lib/bairros";
+import { Boasvindas } from "./Boasvindas";
 import { BuscaLocal } from "./BuscaLocal";
 import { CartaoOcorrencia } from "./CartaoOcorrencia";
-import { Feed } from "./Feed";
+import { Cortina, type Direcao } from "./Cortina";
 import { Icone } from "./icones";
 import type { MapaHandle, VooPara } from "./MapaRio";
-import { PainelRota } from "./PainelRota";
-import { Reportar, type LocalDoReporte } from "./Reportar";
+import type { LocalDoReporte } from "./Reportar";
 import { SeletorBairro } from "./SeletorBairro";
 
 // O mapa carrega depois do resto da tela: o primeiro desenho não espera o MapLibre.
@@ -27,6 +27,31 @@ const MapaRio = dynamic(() => import("./MapaRio").then((m) => m.MapaRio), {
   ssr: false,
   loading: () => <div className="mapa mapa--carregando" role="status">Carregando o mapa…</div>,
 });
+
+/** Ao escolher um local o mapa chega perto: bairro mostra as ruas, endereço mostra o quarteirão. */
+const ZOOM_BAIRRO = 14;
+const ZOOM_ENDERECO = 16;
+/** Limite de zoom ao enquadrar as ocorrências de um bairro. */
+const ZOOM_ENQUADRAR = 14.6;
+
+// Peças que só aparecem depois de uma ação (lista, rota, reporte) carregam sob demanda: a primeira tela fica mais leve.
+const Feed = dynamic(() => import("./Feed").then((m) => m.Feed));
+const PainelRota = dynamic(() => import("./PainelRota").then((m) => m.PainelRota));
+const FeedLateral = dynamic(() => import("./FeedLateral").then((m) => m.FeedLateral));
+const Reportar = dynamic(() => import("./Reportar").then((m) => m.Reportar), { ssr: false });
+
+/** Tempo total da cortina: bem visível, sem prender quem navega. */
+const DURACAO_TRANSICAO_MS = 1800;
+
+/** Sorteia `n` meios de transporte diferentes entre os 8. */
+function sortearVeiculos(n: number): ModoId[] {
+  const todos = MODOS.map((m) => m.id);
+  for (let i = todos.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [todos[i], todos[j]] = [todos[j], todos[i]];
+  }
+  return todos.slice(0, n);
+}
 
 const ABAS: ReadonlyArray<{ id: Aba; rotulo: string }> = [
   { id: "mapa", rotulo: "Mapa" },
@@ -40,6 +65,11 @@ export function App() {
   const filtros = useMemo(() => lerFiltros(params), [params]);
   const dados = useOcorrencias();
 
+  // Tela de boas-vindas primeiro; o mapa só carrega depois. Link compartilhado (com aba, bairro ou tipos) entra direto.
+  const [transicao, setTransicao] = useState<{ chave: number; direcao: Direcao; veiculo: ModoId } | null>(null);
+  const sequencia = useRef(0);
+  const cortinaAtiva = useRef(false);
+  const [entrou, setEntrou] = useState(() => params.has("aba") || params.has("bairro") || params.has("tipos"));
   const [selecionadoId, setSelecionadoId] = useState<string | null>(null);
   const [voarPara, setVoarPara] = useState<VooPara | null>(null);
   const [rota, setRota] = useState<Rota | null>(null);
@@ -79,16 +109,45 @@ export function App() {
     [filtros, router, caminho],
   );
 
-  const voar = useCallback((lat: number, lng: number, zoom?: number) => {
-    setVoarPara({ lat, lng, zoom, chave: ++vooSeq.current });
+  const voar = useCallback((lat: number, lng: number, zoom?: number, limites?: VooPara["limites"]) => {
+    setVoarPara({ lat, lng, zoom, limites, chave: ++vooSeq.current });
   }, []);
 
+  /** Chega perto do bairro já enquadrando as ocorrências dele; sem ocorrências, só aproxima do centro. */
+  const voarParaBairro = useCallback(
+    (b: { nome: string; lat: number; lng: number }) => {
+      const slug = slugDoBairro(b.nome);
+      const deles = dados.eventos.filter((e) => slugDoBairro(e.bairro) === slug);
+      if (deles.length >= 2) {
+        const lats = deles.map((e) => e.lat);
+        const lngs = deles.map((e) => e.lng);
+        voar(b.lat, b.lng, ZOOM_ENQUADRAR, [
+          [Math.min(...lngs), Math.min(...lats)],
+          [Math.max(...lngs), Math.max(...lats)],
+        ]);
+      } else if (deles.length === 1) {
+        voar(deles[0].lat, deles[0].lng, ZOOM_ENDERECO);
+      } else {
+        voar(b.lat, b.lng, ZOOM_BAIRRO);
+      }
+    },
+    [dados.eventos, voar],
+  );
+
   const eventosFiltrados = useMemo(() => filtrarEventos(dados.eventos, filtros), [dados.eventos, filtros]);
-  const selecionado = dados.eventos.find((e) => e.id === selecionadoId) ?? null;
+  // Com uma rota traçada, as ocorrências do caminho viram balões no mapa mesmo fora do filtro de bairro.
+  const eventosNoMapa = useMemo(() => {
+    if (!rota || rota.ocorrencias.length === 0) return eventosFiltrados;
+    const ids = new Set(eventosFiltrados.map((e) => e.id));
+    return [...eventosFiltrados, ...rota.ocorrencias.filter((e) => !ids.has(e.id))];
+  }, [eventosFiltrados, rota]);
+  const selecionado = dados.eventos.find((e) => e.id === selecionadoId) ?? rota?.ocorrencias.find((e) => e.id === selecionadoId) ?? null;
   const bairroAtual = bairroPorSlug(filtros.bairro);
 
+  /** Mapa fica à esquerda e Feed à direita: ir para o Feed vai para a direita, voltar para o Mapa vai para a esquerda. */
   function trocarAba(aba: Aba) {
-    mudarFiltros({ aba });
+    if (aba === filtros.aba) return;
+    transitar(aba === "feed" ? "dir" : "esq", () => mudarFiltros({ aba }));
   }
 
   function teclasAbas(e: KeyboardEvent<HTMLButtonElement>, i: number) {
@@ -107,13 +166,17 @@ export function App() {
     mudarFiltros({ bairro: slug });
     setSelecionadoId(null);
     const b = bairroPorSlug(slug);
-    if (b) voar(b.lat, b.lng, 13.6);
+    if (b) voarParaBairro(b);
   }
 
   function escolherLugar(l: Lugar) {
     const local = BAIRROS.find((b) => b.nome === l.bairro && b.nome === l.nome);
-    if (local) mudarFiltros({ bairro: slugDoBairro(local.nome) });
-    voar(l.lat, l.lng, local ? 13.6 : 15.5);
+    if (local) {
+      mudarFiltros({ bairro: slugDoBairro(local.nome) });
+      voarParaBairro(local);
+    } else {
+      voar(l.lat, l.lng, ZOOM_ENDERECO);
+    }
   }
 
   function verNoMapa(e: Evento) {
@@ -215,17 +278,98 @@ export function App() {
     ? `${eventosFiltrados.length} ${eventosFiltrados.length === 1 ? "ocorrência ativa" : "ocorrências ativas"} em ${bairroAtual.nome}`
     : `${eventosFiltrados.length} ${eventosFiltrados.length === 1 ? "ocorrência ativa" : "ocorrências ativas"} no Rio`;
 
+  /**
+   * Troca entre a tela inicial e o app com a cortina do ônibus: a tela muda no meio da animação, quando o painel cobre tudo.
+   * Com "reduzir movimento" a troca é direta.
+   */
+  /**
+   * Transição com cortina e veículo sorteado. A tela muda no meio, quando o painel cobre tudo.
+   * Direita: tudo vai para a direita (o painel e o veículo). Esquerda: tudo vai para a esquerda.
+   */
+  function transitar(direcao: Direcao, aoMeio: () => void) {
+    if (cortinaAtiva.current) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      aoMeio();
+      return;
+    }
+    cortinaAtiva.current = true;
+    setTransicao({ chave: ++sequencia.current, direcao, veiculo: sortearVeiculos(1)[0] });
+    window.setTimeout(aoMeio, DURACAO_TRANSICAO_MS / 2);
+    window.setTimeout(() => {
+      cortinaAtiva.current = false;
+      setTransicao(null);
+    }, DURACAO_TRANSICAO_MS);
+  }
+
+  /** Entrar no app vai para a direita; voltar para a tela inicial vai para a esquerda. */
+  function mudarTela(dentro: boolean) {
+    transitar(dentro ? "dir" : "esq", () => setEntrou(dentro));
+  }
+
+  function entrar(aba: Aba) {
+    mudarTela(true);
+    if (aba !== filtros.aba) mudarFiltros({ aba });
+  }
+
+  // A cortina é irmã das duas telas, então continua montada quando a tela troca no meio da animação.
+  const cortinaEl = transicao ? <Cortina key={transicao.chave} direcao={transicao.direcao} veiculo={transicao.veiculo} /> : null;
+
+  if (!entrou) {
+    return (
+      <>
+      <div className="app">
+        <Boasvindas
+          bairro={filtros.bairro}
+          onBairro={escolherBairro}
+          onEntrar={entrar}
+          onBairroRapido={(slug) => {
+            const b = bairroPorSlug(slug);
+            mudarTela(true);
+            setSelecionadoId(null);
+            mudarFiltros({ bairro: slug, aba: "mapa" });
+            if (b) voarParaBairro(b);
+          }}
+          eventos={dados.eventos}
+          agora={dados.agora}
+          onVerNoMapa={(e) => {
+            mudarTela(true);
+            verNoMapa(e);
+          }}
+          modo={modo}
+          onModo={escolherModo}
+          usuario={usuario}
+          onLocalizar={pegarLocalizacao}
+          carregando={dados.carregando && dados.eventos.length === 0}
+          exemplo={dados.origem === "exemplo"}
+        />
+      </div>
+      {cortinaEl}
+      </>
+    );
+  }
+
   return (
+    <>
     <div className="app">
       <a className="pular" href="#conteudo">
         Pular para o conteúdo
       </a>
 
       <header className="cab">
-        <span className="marca">
+        <button
+          type="button"
+          className="marca"
+          aria-label="Tô saindo: voltar para a tela inicial"
+          onClick={() => {
+            setSelecionadoId(null);
+            setPainelRota(false);
+            setRota(null);
+            mudarTela(false);
+          }}
+        >
           <Icone id="pin" />
           TÔ SAINDO
-        </span>
+        </button>
         <div role="tablist" aria-label="Seções do app" className="abas">
           {ABAS.map((a, i) => (
             <button
@@ -254,7 +398,13 @@ export function App() {
       </header>
 
       <main id="conteudo" className="principal">
-        <section id="painel-mapa" role="tabpanel" aria-labelledby="aba-mapa" hidden={filtros.aba !== "mapa"} className="painel-mapa">
+        <section
+          id="painel-mapa"
+          role="tabpanel"
+          aria-labelledby="aba-mapa"
+          inert={filtros.aba !== "mapa"}
+          className={`painel-mapa painel-troca${filtros.aba === "mapa" ? " painel-troca--ativo" : ""}`}
+        >
           {mapaFalhou ? (
             <div className="mapa mapa--erro">
               <p>O mapa não carregou neste aparelho ou rede. As mesmas ocorrências estão na aba Feed.</p>
@@ -265,7 +415,7 @@ export function App() {
           ) : (
             <MapaRio
               ref={mapa}
-              eventos={eventosFiltrados}
+              eventos={eventosNoMapa}
               selecionadoId={selecionadoId}
               onSelecionar={setSelecionadoId}
               voarPara={voarPara}
@@ -278,6 +428,16 @@ export function App() {
               onErro={() => setMapaFalhou(true)}
             />
           )}
+
+          <FeedLateral
+            eventos={eventosNoMapa}
+            agora={dados.agora}
+            selecionadoId={selecionadoId}
+            carregando={dados.carregando}
+            exemplo={dados.origem === "exemplo"}
+            onVerNoMapa={verNoMapa}
+            onAbrirFeed={() => trocarAba("feed")}
+          />
 
           <div className="mapa-cima">
           <div className="mapa-topo">
@@ -330,6 +490,8 @@ export function App() {
               modo={modo}
               onModo={escolherModo}
               onRota={setRota}
+              selecionado={selecionado}
+              onFecharSelecao={() => setSelecionadoId(null)}
               onVerNoMapa={(e) => {
                 setSelecionadoId(e.id);
                 voar(e.lat, e.lng, 16);
@@ -351,12 +513,23 @@ export function App() {
           )}
         </section>
 
-        <section id="painel-feed" role="tabpanel" aria-labelledby="aba-feed" hidden={filtros.aba !== "feed"} className="painel-feed">
+        <section
+          id="painel-feed"
+          role="tabpanel"
+          aria-labelledby="aba-feed"
+          inert={filtros.aba !== "feed"}
+          className={`painel-feed painel-troca${filtros.aba === "feed" ? " painel-troca--ativo" : ""}`}
+        >
           <Feed
             eventos={dados.eventos}
             agora={dados.agora}
             filtros={filtros}
-            onFiltros={mudarFiltros}
+            onFiltros={(parcial) => {
+              mudarFiltros(parcial);
+              // Escolher o bairro no Feed também deixa o mapa pronto: ao abrir a aba Mapa ele já está perto das ocorrências.
+              const escolhido = parcial.bairro ? bairroPorSlug(parcial.bairro) : null;
+              if (escolhido) voarParaBairro(escolhido);
+            }}
             origem={dados.origem}
             carregando={dados.carregando}
             tempoReal={dados.tempoReal}
@@ -393,5 +566,7 @@ export function App() {
         onVerNoMapa={verNoMapa}
       />
     </div>
+    {cortinaEl}
+    </>
   );
 }
