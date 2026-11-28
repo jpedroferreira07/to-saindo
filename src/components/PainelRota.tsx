@@ -46,6 +46,8 @@ export function PainelRota({ eventos, agora, modo, onModo, onRota, selecionado, 
   const [rota, setRota] = useState<Rota | null>(null);
   const [calculando, setCalculando] = useState(false);
   const [aviso, setAviso] = useState("");
+  // Com a rota pronta o painel recolhe para um resumo e o mapa fica livre para mostrar o trajeto.
+  const [recolhido, setRecolhido] = useState(false);
   const chips = useRef<Array<HTMLButtonElement | null>>([]);
 
   async function tracar() {
@@ -59,6 +61,7 @@ export function PainelRota({ eventos, agora, modo, onModo, onRota, selecionado, 
     setRota(r.dados);
     onRota(r.dados);
     setCalculando(false);
+    setRecolhido(true);
   }
 
   async function usarMinhaLocalizacao() {
@@ -88,6 +91,37 @@ export function PainelRota({ eventos, agora, modo, onModo, onRota, selecionado, 
     e.preventDefault();
     onModo(MODOS[alvo].id);
     chips.current[alvo]?.focus();
+  }
+
+  // Tocar numa ocorrência no mapa abre os detalhes dela: aí o painel precisa estar aberto.
+  if (rota && recolhido && !calculando && !selecionado) {
+    const n = rota.ocorrencias.length;
+    return (
+      <section className="folha folha--rota folha--recolhida" aria-labelledby="rota-titulo">
+        <button type="button" className="folha__alca" aria-label="Mostrar detalhes da rota" onClick={() => setRecolhido(false)} />
+        <div className="folha__topo">
+          <div>
+            <h2 id="rota-titulo" className="so-leitor">
+              Como chegar
+            </h2>
+            <p className="rota__resumo">
+              <strong>{formatarDuracao(rota.duracaoS)}</strong> · {(rota.distanciaM / 1000).toFixed(1).replace(".", ",")} km
+            </p>
+            <p className="nota">
+              {n === 0 ? "Nada registrado no caminho" : `${n} ${n === 1 ? "ocorrência" : "ocorrências"} no caminho`}
+            </p>
+          </div>
+          <button type="button" className="botao-icone" onClick={onFechar} aria-label="Fechar o painel de rota">
+            <Icone id="fechar" />
+          </button>
+        </div>
+        <div className="botoes">
+          <button type="button" className="botao botao--contorno botao--pequeno" onClick={() => setRecolhido(false)}>
+            Ver detalhes e alterar
+          </button>
+        </div>
+      </section>
+    );
   }
 
   return (

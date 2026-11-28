@@ -1959,6 +1959,32 @@ textarea {
   margin: 0;
   font-size: 1.25rem;
 }
+/* "Como chegar" recolhido: só o resumo da rota, para o mapa aparecer. Tocar na alça reabre. */
+.folha--recolhida {
+  max-height: none;
+  overflow: visible;
+  padding-top: 4px;
+}
+.folha--recolhida .rota__resumo {
+  margin: 0;
+}
+.folha__alca {
+  position: relative;
+  display: block;
+  width: 44px;
+  height: 5px;
+  margin: 6px auto 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: var(--cor-borda);
+  cursor: pointer;
+}
+.folha__alca::after {
+  content: "";
+  position: absolute;
+  inset: -14px -24px; /* área de toque de 44 px */
+}
 .folha__fechar {
   position: absolute;
   right: 8px;

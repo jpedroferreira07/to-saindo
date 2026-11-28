@@ -29,7 +29,18 @@ export const metadata: Metadata = {
   robots: { index: true, follow: true },
 };
 
+/**
+ * Fundo da página antes de o CSS chegar. Sem isto o navegador pinta a tela de BRANCO até baixar o stylesheet
+ * (o piscar que aparecia ao abrir o link no celular). Cores iguais às de tokens.css; constante do código, nunca entrada de usuário.
+ */
+const ESTILO_INICIAL =
+  "html{background:#0e1116;color-scheme:dark light}" +
+  "@media (prefers-color-scheme:light){html{background:#f6f5f2}}" +
+  "html[data-tema=escuro]{background:#0e1116}html[data-tema=claro]{background:#f6f5f2}";
+
 export const viewport: Viewport = {
+  // Com o aparelho no escuro, a tela em branco antes do primeiro desenho já nasce escura.
+  colorScheme: "dark light",
   // Barra do navegador na cor de fundo de cada tema (tokens.css).
   themeColor: [
     { media: "(prefers-color-scheme: dark)", color: "#0e1116" },
@@ -44,6 +55,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     // suppressHydrationWarning: o script abaixo escolhe o tema (data-tema) antes de o React assumir a página.
     <html lang="pt-BR" className={`${doto.variable} ${sora.variable}`} suppressHydrationWarning>
       <head>
+        <style dangerouslySetInnerHTML={{ __html: ESTILO_INICIAL }} />
         <script dangerouslySetInnerHTML={{ __html: SCRIPT_TEMA_INICIAL }} />
       </head>
       <body>{children}</body>

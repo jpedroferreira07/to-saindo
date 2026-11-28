@@ -315,7 +315,16 @@ export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, 
   useEffect(() => {
     const m = mapa.current;
     if (!m || !pronto) return;
-    m.setFilter("selecionado", ["==", ["get", "id"], selecionadoId ?? ""]);
+    // Se o estilo está recarregando (a tela reaparece e recria o mapa), o MapLibre lança "Style is not done loading":
+    // sem este tratamento o erro derruba a tela inteira. Tenta de novo quando o mapa terminar de carregar.
+    const aplicar = () => {
+      try {
+        m.setFilter("selecionado", ["==", ["get", "id"], selecionadoId ?? ""]);
+      } catch {
+        m.once("idle", aplicar);
+      }
+    };
+    aplicar();
   }, [selecionadoId, pronto]);
 
   /* Vista 3D ligada e desligada. */
@@ -323,7 +332,11 @@ export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, 
     const m = mapa.current;
     if (!m || !pronto) return;
     const v = vista3d ? "visible" : "none";
-    m.setLayoutProperty("predios-3d", "visibility", v);
+    try {
+      m.setLayoutProperty("predios-3d", "visibility", v);
+    } catch {
+      // Estilo recarregando: a visibilidade correta é aplicada na criação das camadas (camadas3d, linha ~254).
+    }
     const pitch = vista3d ? PITCH_3D : 0;
     const bearing = vista3d ? BEARING_3D : 0;
     // Já na inclinação certa (abertura do mapa): não anima à toa, para não somar uma segunda animação.
@@ -379,18 +392,51 @@ export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, 
     rumoDaRota.current = rumoEntre(a, b);
     const limites = new maplibregl.LngLatBounds();
     rota.caminho.forEach(([lat, lng]) => limites.extend([lng, lat]));
-    m.fitBounds(limites, {
-      padding: { top: 150, bottom: 300, left: 50, right: 50 },
-      maxZoom: 15,
-      pitch: em3d.current ? PITCH_3D : 0,
-      bearing: em3d.current ? rumoDaRota.current : 0,
-      duration: 1800,
+    // Enquadra a rota na parte do mapa que sobra ao lado do painel "Como chegar" (a altura dele muda: resultado, recolher, teclado).
+    const enquadrar = (duracao: number) => {
+      const tela = m.getContainer().getBoundingClientRect();
+      if (tela.height === 0) return; // aba do Feed aberta: o mapa está escondido
+      const painel = document.querySelector(".folha--rota")?.getBoundingClientRect();
+      const margem = 36;
+      const padding = { top: 150, bottom: 60, left: 50, right: 50 };
+      if (painel) {
+        // Painel largo (celular) cobre a parte de baixo; painel estreito (computador) cobre o lado esquerdo.
+        if (painel.width >= tela.width * 0.6) padding.bottom = Math.min(Math.max(0, tela.bottom - painel.top) + margem, Math.max(margem, tela.height - 200 - margem));
+        else padding.left = Math.min(Math.max(0, painel.right - tela.left) + margem, Math.max(50, tela.width - 200 - margem));
+      }
+      m.fitBounds(limites, {
+        padding,
+        maxZoom: 15,
+        pitch: em3d.current ? PITCH_3D : 0,
+        bearing: em3d.current ? rumoDaRota.current : 0,
+        duration: duracao,
+      });
+    };
+    enquadrar(1800);
+    // Painel recolhe ou abre depois de a rota aparecer: enquadra de novo para o trajeto nunca ficar escondido atrás dele.
+    let quadro = 0;
+    let medidaAntes = "";
+    const observador = new ResizeObserver(() => {
+      const p = document.querySelector(".folha--rota")?.getBoundingClientRect();
+      const medida = `${Math.round(p?.width ?? 0)}x${Math.round(p?.height ?? 0)}`;
+      if (medida === medidaAntes) return;
+      const primeira = medidaAntes === "";
+      medidaAntes = medida;
+      if (primeira) return; // a primeira leitura é a medida já usada acima
+      cancelAnimationFrame(quadro);
+      quadro = requestAnimationFrame(() => enquadrar(450));
     });
+    const painelEl = document.querySelector(".folha--rota");
+    if (painelEl) observador.observe(painelEl);
     const marcas: Marker[] = [
       new maplibregl.Marker({ element: elementoDoPonto("A") }).setLngLat([a[1], a[0]]).addTo(m),
       new maplibregl.Marker({ element: elementoDoPonto("B") }).setLngLat([b[1], b[0]]).addTo(m),
     ];
-    return () => marcas.forEach((x) => x.remove());
+    return () => {
+      observador.disconnect();
+      cancelAnimationFrame(quadro);
+      marcas.forEach((x) => x.remove());
+    };
   }, [rota, pronto]);
 
   /* O veículo do meio escolhido anda pela rota, em loop. */

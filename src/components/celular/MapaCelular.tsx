@@ -246,7 +246,15 @@ export function MapaCelular({ eventos, selecionadoId, onSelecionar, voo, rota, u
   useEffect(() => {
     const m = mapa.current;
     if (!pronto || !m) return;
-    m.setFilter("selecionado", ["==", ["get", "id"], selecionadoId ?? ""]);
+    // Estilo recarregando: o MapLibre lança "Style is not done loading"; tenta de novo quando o mapa terminar de carregar.
+    const aplicar = () => {
+      try {
+        m.setFilter("selecionado", ["==", ["get", "id"], selecionadoId ?? ""]);
+      } catch {
+        m.once("idle", aplicar);
+      }
+    };
+    aplicar();
     const e = selecionadoId ? eventosAgora.current.find((x) => x.id === selecionadoId) : null;
     if (!e) return;
     // O cartão da ocorrência sobe por cima do mapa: se o balão ficar atrás dele, o mapa desliza para mostrá-lo.

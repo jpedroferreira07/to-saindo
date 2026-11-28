@@ -8,6 +8,7 @@ import type { Recomendacao, Rota } from "./tipos";
 import { clienteServico } from "../src/lib/servidor/supabase";
 import { enviarPush, montarAviso } from "./push";
 import { executarRodada, repositorioSupabase } from "./rodada";
+import { repositorioTriagemSupabase, triarPendentes } from "./triagem";
 
 const INTERVALO_MS = 5 * 60_000;
 const log = (m: string) => console.log(`[worker ${new Date().toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo" })}] ${m}`);
@@ -20,6 +21,14 @@ async function rodar(forcar: boolean): Promise<void> {
   };
   const r = await executarRodada({ repo: repositorioSupabase(db), forcar, log, avisar });
   log(`fim: ${r.geradas.length} gerada(s), ${r.ignoradas} ignorada(s), ${r.erros} erro(s)`);
+
+  // Triagem dos reportes pendentes pelo PiAgent. Falha aqui não pode derrubar o worker das rotas.
+  try {
+    const t = await triarPendentes({ repo: repositorioTriagemSupabase(db), log });
+    log(`triagem: ${t.publicados} publicado(s), ${t.recusados} recusado(s), ${t.erros} erro(s)`);
+  } catch (erro) {
+    log(`triagem falhou: ${erro instanceof Error ? erro.message : String(erro)}`);
+  }
 }
 
 const umaVez = process.argv.includes("--uma-vez");
