@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { quandoOcioso } from "@/lib/ocioso";
 import { Icone } from "./icones";
 
 type Visao = "demo" | "meu";
@@ -75,7 +76,8 @@ export function AparelhoDemo() {
     if (!el) return;
     let limpar = () => {};
     let vivo = true;
-    (async () => {
+    // Com o navegador sossegado: a inclinação do celular não pode atrasar a primeira tela.
+    const cancelarEspera = quandoOcioso(() => void (async () => {
       try {
         const [{ gsap }, { ScrollTrigger }] = await Promise.all([import("gsap"), import("gsap/ScrollTrigger")]);
         if (!vivo) return;
@@ -91,9 +93,10 @@ export function AparelhoDemo() {
       } catch {
         // sem animação o celular continua inteiro e funcional
       }
-    })();
+    })());
     return () => {
       vivo = false;
+      cancelarEspera();
       limpar();
     };
   }, []);

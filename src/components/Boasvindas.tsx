@@ -5,6 +5,7 @@ import { haQuanto, horaDoRio, type Evento } from "@/lib/eventos";
 import { bairroPorSlug, maisNovosPrimeiro, slugDoBairro, type Aba } from "@/lib/filtros";
 import { distanciaKm } from "@/lib/geo";
 import { MODOS, type ModoId } from "@/lib/modos";
+import { quandoOcioso } from "@/lib/ocioso";
 import type { MinhaRegiao } from "@/lib/useMinhaRegiao";
 import type { IconeId } from "@/lib/icones-dados";
 import { categoriaDo, COR_CATEGORIA, ROTULO_CATEGORIA, TIPOS, type Categoria, type Confianca, type EventoTipo } from "@/lib/tipos";
@@ -113,8 +114,8 @@ function Letreiro({ parado }: { parado: boolean }) {
     const bx = brilho.getContext("2d");
     if (!bx) return;
     const grad = bx.createRadialGradient(lado / 2, lado / 2, 0, lado / 2, lado / 2, lado / 2);
-    grad.addColorStop(0, "rgba(255,176,0,.34)");
-    grad.addColorStop(1, "rgba(255,176,0,0)");
+    grad.addColorStop(0, "rgba(255,92,184,.34)");
+    grad.addColorStop(1, "rgba(255,92,184,0)");
     bx.fillStyle = grad;
     bx.fillRect(0, 0, lado, lado);
 
@@ -425,7 +426,8 @@ export function Boasvindas({ bairro, onBairro, onEntrar, onBairroRapido, eventos
     if (!el) return;
     let vivo = true;
     let desfazer = () => {};
-    void (async () => {
+    // O GSAP só carrega com o navegador sossegado: as animações de rolagem são de baixo da dobra e não podem atrasar a primeira tela.
+    const cancelarEspera = quandoOcioso(() => void (async () => {
       const [{ gsap }, { ScrollTrigger }] = await Promise.all([import("gsap"), import("gsap/ScrollTrigger")]);
       if (!vivo) return;
       gsap.registerPlugin(ScrollTrigger);
@@ -492,9 +494,10 @@ export function Boasvindas({ bairro, onBairro, onEntrar, onBairroRapido, eventos
         criados.forEach((t) => t.kill());
         mm.revert();
       };
-    })();
+    })());
     return () => {
       vivo = false;
+      cancelarEspera();
       desfazer();
     };
     // Recria quando as ocorrências chegam: as seções que dependem delas passam a existir.

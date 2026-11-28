@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { assinarTempoReal, listarOcorrencias, mesclar, type OrigemDosDados } from "./api";
 import { estaAtivo, type Evento } from "./eventos";
+import { quandoOcioso } from "./ocioso";
 
 const RECARGA_SEM_TEMPO_REAL_MS = 30_000;
 const RECARGA_COM_TEMPO_REAL_MS = 120_000;
@@ -50,7 +51,8 @@ export function useOcorrencias(): EstadoOcorrencias {
     vivo.current = true;
     void carregar();
     let cancelar: (() => void) | null = null;
-    void assinarTempoReal(
+    // O Realtime (e o cliente do Supabase, que pesa) só liga com o navegador sossegado; até lá a recarga periódica mantém a lista em dia.
+    const cancelarEspera = quandoOcioso(() => void assinarTempoReal(
       (e) => {
         if (!vivo.current) return;
         setLista((l) => mesclar(l, e));
@@ -62,9 +64,10 @@ export function useOcorrencias(): EstadoOcorrencias {
     ).then((fn) => {
       if (vivo.current) cancelar = fn;
       else fn();
-    });
+    }));
     return () => {
       vivo.current = false;
+      cancelarEspera();
       cancelar?.();
     };
   }, [carregar]);

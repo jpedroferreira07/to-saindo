@@ -1022,10 +1022,22 @@ textarea {
   }
 }
 /* Título: palavra por palavra */
+/* O título nasce visível (20%) e sobe até 100%: com opacity 0 o navegador só conta o título como maior pintura depois da animação,
+   e no celular isso empurrava o LCP para depois de toda a hidratação. */
+@keyframes sobe-palavra {
+  from {
+    opacity: 0.2;
+    transform: translateY(34px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
 .palavra {
   display: inline-block;
-  opacity: 0;
-  animation: sobe 0.75s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+  opacity: 0.2;
+  animation: sobe-palavra 0.75s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
   animation-delay: calc(var(--i, 0) * 80ms + 150ms);
 }
 .bv-selo,
@@ -2674,5 +2686,20 @@ textarea {
   }
   .ap__meu {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Fundos menores no celular (41 KB em vez de 334 KB): a imagem grande disputava a rede com o JavaScript e atrasava tudo. */
+@media (max-width: 760px) {
+  .fundo-img--noite {
+    background-image: url("/fundos/rio-noite-v3-m.webp");
+  }
+  .fundo-img--pronto {
+    background-image: url("/fundos/rio-subsolo-v3-m.webp");
+  }
+  .painel-feed {
+    background:
+      linear-gradient(to bottom, color-mix(in srgb, var(--cor-fundo) 82%, transparent), color-mix(in srgb, var(--cor-fundo) 94%, transparent) 70%),
+      url("/fundos/rio-noite-v3-m.webp") center top / cover no-repeat;
   }
 }
