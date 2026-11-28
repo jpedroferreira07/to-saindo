@@ -1,0 +1,168 @@
+/* Tô saindo · tokens de design
+   Logotipo: use os SVGs do pacote da marca (não escreva o nome em texto).
+   Modo: segue o sistema por padrão. Para forçar, coloque data-tema="escuro" ou data-tema="claro" no <html>.
+   Regra: tipo e confiança nunca só pela cor. Sempre ícone + rótulo em texto. */
+
+:root,
+[data-tema="escuro"] {
+  color-scheme: dark;
+
+  /* Base */
+  --cor-fundo: #0E1116;
+  --cor-superficie: #171B22;
+  --cor-superficie-2: #20252E;
+  --cor-borda: #2A303A;
+  --cor-texto: #ECEFF3;
+  --cor-texto-apoio: #9AA3AE;
+
+  /* Marca = você: botão Reportar, aba ativa, filtro ativo, rota */
+  --cor-marca: #FF5CB8;
+  --cor-sobre-marca: #0E1116;
+
+  /* Categorias (cor do balão, do ícone do cartão e do ícone do filtro) */
+  --cat-seguranca: #FF5F57;
+  --cat-mobilidade: #FFA23A;
+  --cat-clima: #4FA8FF;
+  --cat-zeladoria: #3FC98A;
+  --cat-geral: #A3ACB9;
+  --cor-sobre-categoria: #0E1116; /* ícone dentro do balão */
+
+  /* Mapa base (água e parques neutros para não competir com Clima e Zeladoria) */
+  --mapa-base: #12161C;
+  --mapa-agua: #151D27;
+  --mapa-parque: #161C1B;
+  --mapa-rua: #222832;
+  --mapa-via-principal: #2F3744;
+  --mapa-rotulo: #6B7480;
+
+  --sombra-flutuante: 0 6px 18px rgb(0 0 0 / 0.28);
+  --sombra-busca: 0 4px 12px rgb(0 0 0 / 0.18);
+}
+
+[data-tema="claro"] {
+  color-scheme: light;
+  --cor-fundo: #F6F5F2;
+  --cor-superficie: #FFFFFF;
+  --cor-superficie-2: #EDEBE6;
+  --cor-borda: #DEDBD4;
+  --cor-texto: #15181D;
+  --cor-texto-apoio: #5B6470;
+  --cor-marca: #C0157A;
+  --cor-sobre-marca: #FFFFFF;
+  --cat-seguranca: #C42B24;
+  --cat-mobilidade: #A35200;
+  --cat-clima: #1462C4;
+  --cat-zeladoria: #11784C;
+  --cat-geral: #5B6470;
+  --cor-sobre-categoria: #FFFFFF;
+  --mapa-base: #ECEAE4;
+  --mapa-agua: #DCE2E7;
+  --mapa-parque: #E2E5DD;
+  --mapa-rua: #FFFFFF;
+  --mapa-via-principal: #FFFFFF;
+  --mapa-rotulo: #8A9099;
+  --sombra-flutuante: 0 6px 18px rgb(21 24 29 / 0.18);
+  --sombra-busca: 0 4px 12px rgb(21 24 29 / 0.10);
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-tema]) {
+    color-scheme: light;
+    --cor-fundo: #F6F5F2;
+    --cor-superficie: #FFFFFF;
+    --cor-superficie-2: #EDEBE6;
+    --cor-borda: #DEDBD4;
+    --cor-texto: #15181D;
+    --cor-texto-apoio: #5B6470;
+    --cor-marca: #C0157A;
+    --cor-sobre-marca: #FFFFFF;
+    --cat-seguranca: #C42B24;
+    --cat-mobilidade: #A35200;
+    --cat-clima: #1462C4;
+    --cat-zeladoria: #11784C;
+    --cat-geral: #5B6470;
+    --cor-sobre-categoria: #FFFFFF;
+    --mapa-base: #ECEAE4;
+    --mapa-agua: #DCE2E7;
+    --mapa-parque: #E2E5DD;
+    --mapa-rua: #FFFFFF;
+    --mapa-via-principal: #FFFFFF;
+    --mapa-rotulo: #8A9099;
+    --sombra-flutuante: 0 6px 18px rgb(21 24 29 / 0.18);
+    --sombra-busca: 0 4px 12px rgb(21 24 29 / 0.10);
+  }
+}
+
+/* Categoria por tipo: <div data-tipo="chuva"> usa var(--cor-categoria) */
+[data-tipo="tiroteio"], [data-tipo="assalto"] { --cor-categoria: var(--cat-seguranca); }
+[data-tipo="transito"], [data-tipo="acidente"], [data-tipo="transporte"] { --cor-categoria: var(--cat-mobilidade); }
+[data-tipo="chuva"], [data-tipo="alagamento"] { --cor-categoria: var(--cat-clima); }
+[data-tipo="arvore_caida"], [data-tipo="luz_queimada"], [data-tipo="buraco"] { --cor-categoria: var(--cat-zeladoria); }
+[data-tipo="outro"] { --cor-categoria: var(--cat-geral); }
+
+:root {
+  /* Fontes */
+  --fonte-interface: var(--fonte-texto), system-ui, sans-serif; /* Sora, já carregada em layout.tsx */
+
+  /* Texto: tamanho / altura da linha / peso */
+  --texto-titulo-tela: 700 22px/28px var(--fonte-interface);
+  --texto-titulo-cartao: 600 16px/22px var(--fonte-interface);
+  --texto-corpo: 400 15px/22px var(--fonte-interface);
+  --texto-apoio: 400 13px/18px var(--fonte-interface);
+  --texto-botao: 600 14px/18px var(--fonte-interface);
+  --texto-selo: 600 12px/16px var(--fonte-interface);
+  --texto-aba: 600 12px/16px var(--fonte-interface);
+  --texto-numero: 700 22px/26px var(--fonte-interface); /* contador "5 ocorrências ativas" */
+
+  /* Cantos */
+  --raio-pilula: 999px;
+  --raio-icone: 12px;
+  --raio-campo: 14px;
+  --raio-cartao: 16px;
+  --raio-painel: 22px;
+
+  /* Espaços */
+  --esp-1: 4px;
+  --esp-2: 8px;
+  --esp-3: 12px;
+  --esp-4: 16px;
+  --esp-5: 24px;
+  --esp-6: 32px;
+
+  /* Tamanhos fixos */
+  --altura-barra-abas: 64px; /* + área segura do celular */
+  --altura-campo: 48px;
+  --alvo-toque-min: 44px;
+  --balao-largura: 36px;
+  --balao-altura: 44px;
+
+  /* Movimento */
+  --dur-rapida: 150ms;
+  --dur-entrada: 260ms;
+  --curva-saida: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Foco visível em tudo que é clicável (WCAG 2.1 AA) */
+:where(a, button, input, textarea, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--cor-marca);
+  outline-offset: 2px;
+}
+
+/* Balão novo em tempo real: aparece crescendo a partir da ponta */
+@keyframes balao-entra {
+  from { transform: translateY(6px) scale(0.6); opacity: 0; }
+  to   { transform: translateY(0) scale(1); opacity: 1; }
+}
+.balao-novo {
+  transform-origin: 50% 100%;
+  animation: balao-entra var(--dur-entrada) var(--curva-saida) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .balao-novo { animation: none; }
+}
+
+/* Selo "não confirmado": contorno tracejado, nunca só cor diferente */
+.selo-nao-confirmado { border: 1.5px dashed var(--cor-texto-apoio); color: var(--cor-texto-apoio); }
+
+/* Uso: importar no topo de src/app/globals.css com @import "../styles/tokens.css";
+   e trocar aos poucos as variáveis antigas (--fundo, --led...) pelas daqui. */
