@@ -35,9 +35,13 @@ export function AparelhoDemo() {
   // Relógio do Rio na barra de status (só no navegador, para não divergir do HTML do servidor).
   useEffect(() => {
     const formatar = () => new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" }).format(new Date());
-    setHora(formatar());
-    const id = window.setInterval(() => setHora(formatar()), 30_000);
-    return () => window.clearInterval(id);
+    const atualizar = () => setHora(formatar());
+    const primeira = window.setTimeout(atualizar, 0);
+    const id = window.setInterval(atualizar, 30_000);
+    return () => {
+      window.clearTimeout(primeira);
+      window.clearInterval(id);
+    };
   }, []);
 
   // Plano B: o app não carregou a tempo (rede ruim ou bloqueio do navegador).
@@ -51,11 +55,14 @@ export function AparelhoDemo() {
   useEffect(() => {
     if (visao !== "meu" || qr || erroQr) return;
     const alvo = `${window.location.origin}${CAMINHO_APP}`;
-    setEndereco(alvo);
     let vivo = true;
     import("qrcode")
       .then((m) => m.toDataURL(alvo, { margin: 1, width: 240, errorCorrectionLevel: "M", color: { dark: "#0e1116", light: "#ffffff" } }))
-      .then((url) => vivo && setQr(url))
+      .then((url) => {
+        if (!vivo) return;
+        setEndereco(alvo);
+        setQr(url);
+      })
       .catch(() => vivo && setErroQr(true));
     return () => {
       vivo = false;
