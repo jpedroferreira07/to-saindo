@@ -165,6 +165,10 @@ export function criarFerramentas(ctx: ContextoAgente, estado: EstadoAgente): Too
       const folga = Math.round(params.folga_min);
       const resumo = ctx.versao === 2 && !/^mudou:/i.test(params.resumo.trim()) ? `Mudou: ${params.resumo.trim()}` : params.resumo.trim();
       const saida = horaDeSair(ctx.chegada, rota.duracao_min, folga);
+      // O modelo erra conta de cabeça (visto no teste real: resumo "07h35" com sair_as 07:32): a hora do resumo tem de bater com a calculada.
+      const horaCerta = horaDoRio(isoDoRio(saida));
+      const citada = /\bsai[ae]\s+(?:às|as|até|ate)\s+(\d{1,2}h\d{2})/i.exec(params.resumo)?.[1];
+      if (citada && citada.padStart(5, "0") !== horaCerta) throw new Error(`O resumo diz que a saída é às ${citada}, mas a hora calculada é ${horaCerta}. Use ${horaCerta} e salve de novo.`);
       const rec = RecomendacaoSchema.safeParse({
         rota_id: ctx.rota.id,
         sair_as: isoDoRio(saida),

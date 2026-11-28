@@ -171,6 +171,10 @@ describe("ferramentas do agente", () => {
     const { chamar } = montar();
     await expect(chamar("salvar_recomendacao", { ...salvar, resumo: "Saia às 07h02 pela r2 (Avenida Brasil), 38 min sem trânsito em tempo real." })).rejects.toThrow(/referência interna/);
   });
+  it("recusa resumo com hora de saída diferente da calculada pelo sistema", async () => {
+    const { chamar } = montar();
+    await expect(chamar("salvar_recomendacao", { ...salvar, resumo: "Saia às 07h30 pela Avenida Brasil, 38 min sem trânsito em tempo real." })).rejects.toThrow(/hora calculada é 07h02/);
+  });
   it("referência de rota inexistente dá erro claro", async () => {
     const { chamar } = montar();
     await expect(chamar("ocorrencias_no_caminho", { rota_ref: "r9" })).rejects.toThrow(/não existe/);
