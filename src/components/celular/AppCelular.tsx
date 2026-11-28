@@ -232,6 +232,7 @@ export function AppCelular() {
                 <Icone id="local" />
               </button>
             </div>
+            <Instalar compacto />
             {aviso && (
               <div className="cel-aviso-card" role="alert">
                 <Icone id="local" />

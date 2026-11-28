@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "../../styles/tokens.css";
+import { SCRIPT_INSTALACAO } from "@/lib/instalacao-script";
 import "./celular.css";
 
 /** App de celular (PWA): as telas do Figma, com manifesto próprio para instalar na tela de início. */
@@ -22,5 +23,10 @@ export const viewport: Viewport = {
 };
 
 export default function LayoutCelular({ children }: Readonly<{ children: React.ReactNode }>) {
-  return children;
+  return (
+    <>
+      <script dangerouslySetInnerHTML={{ __html: SCRIPT_INSTALACAO }} />
+      {children}
+    </>
+  );
 }

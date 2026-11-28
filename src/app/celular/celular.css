@@ -583,6 +583,15 @@
   background: var(--cor-superficie);
   border: 1px solid var(--cor-marca);
 }
+.cel-instalar--compacto {
+  margin: 0;
+  padding: 8px 6px 8px 10px;
+  box-shadow: var(--sombra-busca);
+}
+.cel-instalar--compacto .cel-instalar__icone {
+  width: 32px;
+  height: 32px;
+}
 .cel-instalar__icone {
   flex: none;
   border-radius: 10px;
