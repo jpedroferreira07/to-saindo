@@ -185,9 +185,15 @@ docs/               plano, fontes de dados, Fogo Cruzado, direção visual
 - [docs/FOGOCRUZADO.md](docs/FOGOCRUZADO.md): como a API de tiroteios entra no projeto.
 - [docs/EVENTOS-EXEMPLO.md](docs/EVENTOS-EXEMPLO.md): eventos fictícios da demo, sempre marcados como exemplo.
 
-## Vídeo de apresentação 
+## Vídeo de apresentação
 
-Link: [LINK DO VÍDEO]
+Em pouco mais de 1 minuto, com narração e legenda, o vídeo mostra como uma pessoa usa o app: mapa, feed, rota, reporte e assistente.
+
+[![Capa do vídeo de demonstração do Tô saindo: rota da Barra ao Centro com uma ocorrência no caminho](docs/video/capa.jpg)](docs/video/to-saindo-demo.mp4)
+
+- ▶️ [Assistir ao vídeo](docs/video/to-saindo-demo.mp4) (abre no GitHub)
+- ⬇️ [Baixar o vídeo em MP4](docs/video/to-saindo-demo.mp4?raw=true) (8,6 MB, 1920×1080)
+- 💬 [Baixar a legenda em WebVTT](docs/video/to-saindo-demo.vtt?raw=true) (português do Brasil)
 
 ## Atribuições
 
