@@ -19,6 +19,8 @@ export interface Evento {
   expira_em: string;
   fonte: string;
   url?: string;
+  /** Imagem principal da notícia (só https), mostrada com o crédito da fonte. Vem do coletor de notícias. */
+  imagem?: string;
   origem: Origem;
   confianca: Confianca;
   severidade: 1 | 2 | 3;
@@ -153,6 +155,7 @@ export function lerLinhaDoBanco(linha: unknown): Evento | null {
     expira_em: l.expira_em,
     fonte: l.fonte.slice(0, 80),
     url: typeof l.url === "string" && /^https?:\/\//.test(l.url) ? l.url : undefined,
+    imagem: typeof l.imagem === "string" && /^https:\/\//.test(l.imagem) ? l.imagem.slice(0, 500) : undefined,
     origem: ORIGENS.find((o) => o === l.origem) ?? "usuario",
     confianca: l.confianca,
     severidade: severidade as 1 | 2 | 3,

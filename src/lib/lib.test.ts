@@ -41,6 +41,8 @@ describe("eventos", () => {
     const lida = lerLinhaDoBanco(boa);
     expect(lida?.exemplo).toBe(false);
     expect(lida?.url).toBeUndefined(); // só http(s) passa
+    expect(lerLinhaDoBanco({ ...boa, imagem: "https://exemplo.com/foto.jpg" })?.imagem).toBe("https://exemplo.com/foto.jpg");
+    expect(lerLinhaDoBanco({ ...boa, imagem: "http://exemplo.com/foto.jpg" })?.imagem).toBeUndefined(); // imagem só por https
     expect(lerLinhaDoBanco({ ...boa, tipo: "invasao" })).toBeNull();
     expect(lerLinhaDoBanco({ ...boa, severidade: 9 })).toBeNull();
     expect(lerLinhaDoBanco({ ...boa, lat: "x" })).toBeNull();
