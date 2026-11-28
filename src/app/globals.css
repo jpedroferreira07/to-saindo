@@ -865,3 +865,22 @@ textarea {
     transition: none;
   }
 }
+
+/* ---- Perto de mim: faixa de localização em tempo real (acima das duas abas) ---- */
+.perto {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 8px clamp(12px, 3vw, 28px);
+  background: var(--fundo-2);
+  border-bottom: 1px solid var(--linha-neutra);
+}
+.perto__texto {
+  margin: 0;
+  flex: 1 1 260px;
+  font-size: 0.85rem;
+  color: var(--texto-suave);
+}

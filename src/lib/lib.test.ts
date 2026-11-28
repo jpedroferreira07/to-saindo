@@ -245,3 +245,27 @@ describe("som", () => {
     expect(MODOS.every((m) => m.rotulo && m.letreiro)).toBe(true);
   });
 });
+
+import { mudouDeLugar, regiaoDoPonto } from "./regiao";
+
+describe("região da pessoa (Perto de mim)", () => {
+  it("acha o bairro mais perto dentro do Rio", () => {
+    const r = regiaoDoPonto(-22.9711, -43.1863); // Copacabana
+    expect(r.situacao).toBe("dentro");
+    if (r.situacao === "dentro") {
+      expect(r.bairro.nome).toBe("Copacabana");
+      expect(r.slug).toBe("copacabana");
+    }
+  });
+
+  it("fora do Rio e coordenada inválida viram 'fora-do-rio'", () => {
+    expect(regiaoDoPonto(-23.55, -46.63).situacao).toBe("fora-do-rio"); // São Paulo
+    expect(regiaoDoPonto(Number.NaN, -43.2).situacao).toBe("fora-do-rio");
+  });
+
+  it("só reavalia quando a pessoa andou o bastante", () => {
+    expect(mudouDeLugar(null, [-22.9, -43.2])).toBe(true);
+    expect(mudouDeLugar([-22.9, -43.2], [-22.9001, -43.2001])).toBe(false); // ~15 m
+    expect(mudouDeLugar([-22.9, -43.2], [-22.91, -43.2])).toBe(true); // ~1,1 km
+  });
+});

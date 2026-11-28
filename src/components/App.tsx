@@ -11,8 +11,10 @@ import { bairroPorSlug, filtrarEventos, lerFiltros, paraQuery, slugDoBairro, typ
 import { dentroDoRio, type LatLng } from "@/lib/geo";
 import { modoPorId, type ModoId } from "@/lib/modos";
 import { GerenteDeSom } from "@/lib/som";
+import { useMinhaRegiao } from "@/lib/useMinhaRegiao";
 import { useOcorrencias } from "@/lib/useOcorrencias";
 import { BAIRROS } from "@/lib/bairros";
+import { PertoDeMim } from "./PertoDeMim";
 import { BuscaLocal } from "./BuscaLocal";
 import { CartaoOcorrencia } from "./CartaoOcorrencia";
 import { Feed } from "./Feed";
@@ -82,6 +84,22 @@ export function App() {
   const voar = useCallback((lat: number, lng: number, zoom?: number) => {
     setVoarPara({ lat, lng, zoom, chave: ++vooSeq.current });
   }, []);
+
+  /* ---- Perto de mim: a região da pessoa, em tempo real, filtra o mapa e o feed ---- */
+  const local = useMinhaRegiao();
+  const slugDaRegiao = local.regiao?.situacao === "dentro" ? local.regiao.slug : local.regiao ? null : undefined;
+  useEffect(() => {
+    // undefined = ainda sem posição. Só mexe no filtro quando a região muda: a escolha manual do bairro vale até a pessoa mudar de região.
+    // Lê os filtros da URL no momento (e não do estado) para não refazer o filtro a cada clique da pessoa.
+    if (slugDaRegiao === undefined) return;
+    const atual = lerFiltros(new URLSearchParams(window.location.search));
+    const q = paraQuery({ ...atual, bairro: slugDaRegiao });
+    router.replace(q ? `${caminho}?${q}` : caminho, { scroll: false });
+    const b = bairroPorSlug(slugDaRegiao);
+    if (b) voar(b.lat, b.lng, 13.6);
+  }, [slugDaRegiao, voar, router, caminho]);
+  // A posição acompanhada (tempo real) vale mais que a "Minha localização" pedida uma vez.
+  const posicaoDaPessoa = local.posicao ?? usuario;
 
   const eventosFiltrados = useMemo(() => filtrarEventos(dados.eventos, filtros), [dados.eventos, filtros]);
   const selecionado = dados.eventos.find((e) => e.id === selecionadoId) ?? null;
@@ -182,7 +200,7 @@ export function App() {
     setReportar({ aberto: true, escolhendoLocal: false });
     setLocalReporte((atual) => {
       if (atual) return atual;
-      const ponto = bairroAtual ? ([bairroAtual.lat, bairroAtual.lng] as LatLng) : usuario;
+      const ponto = posicaoDaPessoa ?? (bairroAtual ? ([bairroAtual.lat, bairroAtual.lng] as LatLng) : null);
       return ponto ? { lat: ponto[0], lng: ponto[1], descricao: `Perto de ${resolverBairroMaisPerto(ponto[0], ponto[1])}` } : null;
     });
   }
@@ -253,6 +271,8 @@ export function App() {
         </button>
       </header>
 
+      <PertoDeMim local={local} bairroFiltrado={filtros.bairro} />
+
       <main id="conteudo" className="principal">
         <section id="painel-mapa" role="tabpanel" aria-labelledby="aba-mapa" hidden={filtros.aba !== "mapa"} className="painel-mapa">
           {mapaFalhou ? (
@@ -274,7 +294,7 @@ export function App() {
               escolhendoLocal={reportar.escolhendoLocal}
               vista3d={vista3d}
               visivel={filtros.aba === "mapa"}
-              usuario={usuario}
+              usuario={posicaoDaPessoa}
               onErro={() => setMapaFalhou(true)}
             />
           )}
