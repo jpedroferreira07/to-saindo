@@ -1,11 +1,14 @@
-/* Tô saindo: tokens da direção visual (docs/design/DIRECAO-VISUAL.md, opção B "Cores dos consórcios").
-   Contraste sobre o fundo: LED 10,2:1 · texto 16,3:1 · clima 6,7:1 · segurança 6,1:1 · mobilidade 7,8:1. */
+/* Tô saindo: estilos do app e da abertura. As cores vêm da identidade visual (docs/design/IDENTIDADE-VISUAL.md), em src/styles/tokens.css. */
 @import "../styles/tokens.css";
 
 /* Tô saindo: paleta da identidade visual (docs/design/IDENTIDADE-VISUAL.md; valores em src/styles/tokens.css).
    Os nomes antigos abaixo continuam valendo, mas agora apontam para os tokens, então seguem o tema claro e o escuro.
    --led é a cor da marca ("você": Reportar, aba ativa, filtro ativo, rota). */
-:root {
+:root,
+.boasvindas,
+.cortina,
+.cena {
+  /* Os apelidos ficam em cada escopo: var() é resolvido onde é declarado, então a abertura escura precisa dos dela. */
   --fundo: var(--cor-fundo);
   --fundo-2: var(--cor-superficie);
   --fundo-3: var(--cor-superficie-2);
@@ -16,6 +19,9 @@
   --painel: color-mix(in srgb, var(--cor-superficie) 94%, transparent);
   --linha: color-mix(in srgb, var(--cor-marca) 35%, transparent);
   --linha-neutra: var(--cor-borda);
+}
+
+:root {
   --raio: 14px;
   --raio-g: 20px;
   --fonte-led: "Doto", ui-monospace, monospace;
@@ -122,6 +128,7 @@ textarea {
   overflow-y: auto;
   overflow-x: hidden;
   scroll-behavior: smooth;
+  background: var(--cor-fundo); /* a abertura é noturna nos dois temas */
 }
 .boasvindas__fundo {
   position: absolute;
@@ -2403,4 +2410,269 @@ textarea {
   color: var(--cor-sobre-categoria);
   background: var(--cat-seguranca);
   border-color: var(--cat-seguranca);
+}
+
+/* ---------- Celular navegável da abertura (AparelhoDemo) ---------- */
+.ap {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: clamp(28px, 5vw, 64px);
+  align-items: center;
+}
+.ap__texto > * + * {
+  margin-top: 16px;
+}
+.ap__abas {
+  display: inline-flex;
+  padding: 4px;
+  border: 1px solid var(--linha-neutra);
+  border-radius: 999px;
+  background: var(--fundo-2);
+}
+.ap__aba {
+  min-height: 44px;
+  padding: 0 18px;
+  font-weight: 600;
+  color: var(--texto-suave);
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.ap__aba[aria-pressed="true"] {
+  color: var(--cor-sobre-marca);
+  background: var(--cor-marca);
+}
+.ap__passos {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ap__passos li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ap__passo-icone {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  color: var(--cor-marca);
+  background: var(--fundo-3);
+  border-radius: 12px;
+}
+.ap__passo-icone svg {
+  width: 20px;
+  height: 20px;
+}
+.ap__passo-n {
+  font-weight: 800;
+  color: var(--cor-marca);
+}
+.ap__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.ap__meu {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.ap__qr {
+  display: grid;
+  place-items: center;
+  min-width: 192px;
+  min-height: 192px;
+  padding: 12px;
+  color: #0e1116;
+  background: #fff;
+  border-radius: 16px;
+}
+.ap__qr img {
+  display: block;
+}
+.ap__apoio {
+  margin: 0 0 10px;
+  font-size: 0.92rem;
+  color: var(--texto-suave);
+}
+.ap__subtitulo {
+  margin: 14px 0 6px;
+  font-size: 1rem;
+}
+.ap__lista {
+  margin: 0 0 10px;
+  padding-left: 18px;
+  font-size: 0.92rem;
+}
+.ap__palco {
+  display: flex;
+  justify-content: center;
+  will-change: transform;
+}
+/* Moldura do aparelho: o app roda em 390 px de largura e é reduzido para caber (--esc = largura útil / 390). */
+.ap__aparelho {
+  --esc: 0.718;
+  position: relative;
+  width: 300px;
+  height: 620px;
+  padding: 10px;
+  background: linear-gradient(145deg, #2b3039, #12151a);
+  border-radius: 46px;
+  box-shadow: 0 40px 80px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(255 255 255 / 0.08) inset, 0 0 60px color-mix(in srgb, var(--cor-marca) 12%, transparent);
+}
+.ap__botao {
+  position: absolute;
+  right: -3px;
+  width: 3px;
+  background: #2b3039;
+  border-radius: 0 3px 3px 0;
+}
+.ap__botao--a {
+  top: 120px;
+  height: 56px;
+}
+.ap__botao--b {
+  top: 190px;
+  height: 56px;
+}
+.ap__tela {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--cor-fundo);
+  border-radius: 36px;
+}
+.ap__status {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  height: 30px;
+  padding: 0 22px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--texto);
+  background: var(--cor-fundo);
+}
+.ap__ilha {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  width: 84px;
+  height: 20px;
+  margin-left: -42px;
+  background: #000;
+  border-radius: 999px;
+}
+.ap__app {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+}
+.ap__iframe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 390px;
+  height: calc(100% / var(--esc));
+  background: var(--cor-fundo);
+  border: 0;
+  transform: scale(var(--esc));
+  transform-origin: 0 0;
+}
+.ap__carregando,
+.ap__falha {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  gap: 12px;
+  margin: 0;
+  padding: 16px;
+  text-align: center;
+  color: var(--texto-suave);
+  background: var(--cor-fundo);
+  pointer-events: none;
+}
+.ap__falha {
+  pointer-events: auto;
+  color: var(--texto);
+}
+.ap__bloqueio {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 26px 16px 20px;
+  background: radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--cor-marca) 20%, transparent), transparent 60%), var(--cor-fundo);
+}
+.ap__simbolo {
+  width: 44px;
+  height: 44px;
+}
+.ap__hora {
+  margin: 0;
+  font-size: 3.2rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+.ap__aviso {
+  width: 100%;
+  margin-top: auto;
+  padding: 12px 14px;
+  text-align: left;
+  background: color-mix(in srgb, var(--cor-superficie) 88%, transparent);
+  border: 1px solid var(--linha-neutra);
+  border-radius: 18px;
+}
+.ap__aviso p {
+  margin: 0;
+}
+.ap__aviso-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.72rem;
+  color: var(--texto-suave);
+}
+.ap__aviso-titulo {
+  margin-top: 4px !important;
+  font-weight: 800;
+}
+.ap__aviso-texto {
+  margin-top: 2px !important;
+  font-size: 0.82rem;
+  color: var(--texto-suave);
+}
+.ap__abrir {
+  width: 100%;
+}
+@media (max-width: 860px) {
+  .ap {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 420px) {
+  .ap__aparelho {
+    --esc: 0.615;
+    width: 260px;
+    height: 540px;
+  }
+  .ap__meu {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

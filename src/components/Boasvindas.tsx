@@ -9,6 +9,7 @@ import type { MinhaRegiao } from "@/lib/useMinhaRegiao";
 import type { IconeId } from "@/lib/icones-dados";
 import { categoriaDo, COR_CATEGORIA, ROTULO_CATEGORIA, TIPOS, type Categoria, type Confianca, type EventoTipo } from "@/lib/tipos";
 import { CartaoOcorrencia } from "./CartaoOcorrencia";
+import { AparelhoDemo } from "./AparelhoDemo";
 import { Icone, IconeConfianca } from "./icones";
 import { Veiculo } from "./Veiculo";
 import { SeletorBairro } from "./SeletorBairro";
@@ -523,6 +524,7 @@ export function Boasvindas({ bairro, onBairro, onEntrar, onBairroRapido, eventos
             <a href="#bv-para-voce">Para você</a>
             <a href="#bv-bairros">Bairros</a>
             <a href="#bv-como">Como funciona</a>
+            <a href="#bv-celular">Teste no celular</a>
           </nav>
           <button type="button" className="botao-icone" aria-label="Minha conta e rotas" onClick={onAbrirConta}>
             <Icone id="conta" />
@@ -859,6 +861,12 @@ export function Boasvindas({ bairro, onBairro, onEntrar, onBairroRapido, eventos
                 <li key={f}>{f}</li>
               ))}
             </ul>
+          </div>
+        </section>
+
+        <section className="bv-secao" id="bv-celular" aria-labelledby="bv-celular-t">
+          <div className="bv-container">
+            <AparelhoDemo />
           </div>
         </section>
 
