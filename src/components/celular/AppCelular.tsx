@@ -15,7 +15,7 @@ import { Icone } from "../icones";
 import { Abertura } from "./Abertura";
 import { Assistente } from "./Assistente";
 import { Busca } from "./Busca";
-import { Cartao } from "./Cartao";
+import { Cartao, SeloExemplo } from "./Cartao";
 import { ComoChegar } from "./ComoChegar";
 import { Detalhe } from "./Detalhe";
 import { Instalar } from "./Instalar";
@@ -374,6 +374,12 @@ export function AppCelular() {
               <button type="button" className="cel-link" onClick={() => void dados.recarregar()}>
                 Tentar de novo
               </button>
+            </p>
+          )}
+          {listaVisivel.some((e) => e.exemplo) && (
+            <p className="cel-faixa">
+              Alertas com o selo <SeloExemplo /> são fictícios, só para mostrar como o feed funciona. As notícias reais trazem o nome do
+              veículo e o link da fonte.
             </p>
           )}
           {dados.carregando && dados.eventos.length === 0 ? (

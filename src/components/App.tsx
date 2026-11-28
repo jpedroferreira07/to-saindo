@@ -83,11 +83,14 @@ export function App() {
   const filtros = useMemo(() => lerFiltros(params), [params]);
   const dados = useOcorrencias();
 
-  // Tela de boas-vindas primeiro; o mapa só carrega depois. Link compartilhado (com aba, bairro ou tipos) entra direto.
+  // Tela de boas-vindas primeiro; o mapa só carrega depois. Só a `aba` na URL entra direto no app (link compartilhado, celular de
+  // demonstração, recarregar dentro do app). Bairro e tipos sozinhos não: a localização grava o bairro na URL já na tela inicial.
   const [transicao, setTransicao] = useState<{ chave: number; direcao: Direcao; veiculo: ModoId } | null>(null);
   const sequencia = useRef(0);
   const cortinaAtiva = useRef(false);
-  const [entrou, setEntrou] = useState(() => params.has("aba") || params.has("bairro") || params.has("tipos"));
+  const [entrou, setEntrou] = useState(() => params.has("aba"));
+  /** Em que tela a URL deve dizer que a pessoa está. Muda antes de `entrou` (que só vira no meio da cortina). */
+  const dentroDoApp = useRef(entrou);
   const [selecionadoId, setSelecionadoId] = useState<string | null>(null);
   const [voarPara, setVoarPara] = useState<VooPara | null>(null);
   const [rota, setRota] = useState<Rota | null>(null);
@@ -123,7 +126,7 @@ export function App() {
 
   const mudarFiltros = useCallback(
     (parcial: Partial<Filtros>) => {
-      const q = paraQuery({ ...filtros, ...parcial });
+      const q = paraQuery({ ...filtros, ...parcial }, dentroDoApp.current);
       trocarUrl(q ? `${caminho}?${q}` : caminho);
     },
     [filtros, caminho],
@@ -169,7 +172,7 @@ export function App() {
     // Lê os filtros da URL no momento (e não do estado) para não refazer o filtro a cada clique da pessoa.
     if (slugDaRegiao === undefined || !dadosProntos) return;
     const atual = lerFiltros(new URLSearchParams(window.location.search));
-    const q = paraQuery({ ...atual, bairro: slugDaRegiao });
+    const q = paraQuery({ ...atual, bairro: slugDaRegiao }, dentroDoApp.current);
     trocarUrl(q ? `${caminho}?${q}` : caminho);
     const b = bairroPorSlug(slugDaRegiao);
     if (b) voarParaBairroAtual.current(b);
@@ -348,7 +351,20 @@ export function App() {
 
   /** Entrar no app vai para a direita; voltar para a tela inicial vai para a esquerda. */
   function mudarTela(dentro: boolean) {
-    transitar(dentro ? "dir" : "esq", () => setEntrou(dentro));
+    if (cortinaAtiva.current) return;
+    // A URL acompanha a tela: com `aba` é o app, sem ela é a tela inicial. Sem isso, quem voltava para a tela inicial e recarregava
+    // caía de novo na última aba (o `?aba=feed` ficava na URL).
+    const marcarUrl = () => {
+      dentroDoApp.current = dentro;
+      const q = paraQuery(lerFiltros(new URLSearchParams(window.location.search)), dentro);
+      trocarUrl(q ? `${caminho}?${q}` : caminho);
+    };
+    // Entrar marca já, porque quem chama troca a aba logo em seguida; sair marca no meio da cortina, para o painel não trocar à vista.
+    if (dentro) marcarUrl();
+    transitar(dentro ? "dir" : "esq", () => {
+      if (!dentro) marcarUrl();
+      setEntrou(dentro);
+    });
   }
 
   function entrar(aba: Aba) {

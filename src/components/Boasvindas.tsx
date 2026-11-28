@@ -540,7 +540,6 @@ export function Boasvindas({ bairro, onBairro, onEntrar, onBairroRapido, eventos
           <nav aria-label="Seções da página inicial" className="bv-nav__links">
             <a href="#bv-agora">Agora</a>
             <a href="#bv-para-voce">Para você</a>
-            <a href="#bv-bairros">Bairros</a>
             <a href="#bv-como">Como funciona</a>
             <a href="#bv-celular">Teste no celular</a>
           </nav>

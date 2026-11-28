@@ -114,6 +114,51 @@ export function eventosExemplo(agora: Date = new Date()): Evento[] {
   });
 }
 
+/** Fonte que aparece nos cartões das notícias de exemplo: deixa claro que são fictícias e não cita veículo real. */
+export const FONTE_NOTICIA_EXEMPLO = "Notícia de exemplo (fictícia)";
+
+type MoldeNoticia = Pick<Evento, "tipo" | "titulo" | "descricao" | "bairro" | "lat" | "lng" | "severidade"> & {
+  /** Há quantos minutos saiu. Sempre dentro da validade do tipo, para continuar no feed. */
+  haMin: number;
+};
+
+/**
+ * Histórico de notícias fictícias, espalhado pelas últimas horas. Entra junto das notícias reais (nunca no lugar delas), só para o
+ * feed não ficar vazio na demo. Sem link e sem nome de veículo real; o cartão mostra o selo "exemplo".
+ */
+const MOLDES_NOTICIA: readonly MoldeNoticia[] = [
+  { tipo: "chuva", titulo: "Previsão indica pancadas fortes à tarde na Zona Oeste", descricao: "Texto de exemplo: a previsão fala em chuva forte entre 15h e 18h, com rajadas de vento.", bairro: "Bangu", lat: -22.879, lng: -43.465, severidade: 1, haMin: 30 },
+  { tipo: "acidente", titulo: "Colisão entre carro e moto ocupa faixa na Av. das Américas", descricao: "Texto de exemplo: uma faixa sentido Recreio fica fechada até a remoção dos veículos.", bairro: "Barra da Tijuca", lat: -23.0, lng: -43.37, severidade: 2, haMin: 45 },
+  { tipo: "transporte", titulo: "BRT opera com intervalos maiores após pane em articulado", descricao: "Texto de exemplo: o ônibus quebrado foi retirado, mas as estações seguem cheias.", bairro: "Recreio", lat: -23.027, lng: -43.46, severidade: 2, haMin: 60 },
+  { tipo: "transito", titulo: "Obra de saneamento fecha faixa na Rua Conde de Bonfim", descricao: "Texto de exemplo: a obra vai até as 16h; quem vai para a Usina deve sair mais cedo.", bairro: "Tijuca", lat: -22.927, lng: -43.237, severidade: 1, haMin: 85 },
+  { tipo: "transporte", titulo: "VLT circula em trecho reduzido para manutenção da via", descricao: "Texto de exemplo: os trens param na Candelária; o resto da linha volta à tarde.", bairro: "Centro", lat: -22.901, lng: -43.177, severidade: 1, haMin: 110 },
+  { tipo: "alagamento", titulo: "Chuva da madrugada deixa bolsões d'água perto da Av. Brasil", descricao: "Texto de exemplo: dois pontos com água acumulada na pista lateral, sentido Centro.", bairro: "Penha", lat: -22.843, lng: -43.282, severidade: 2, haMin: 170 },
+  { tipo: "outro", titulo: "Prefeitura anuncia interdição parcial do Aterro no domingo", descricao: "Texto de exemplo: as pistas sentido Centro viram área de lazer das 7h às 18h.", bairro: "Flamengo", lat: -22.932, lng: -43.174, severidade: 1, haMin: 240 },
+  { tipo: "outro", titulo: "Feira na praça muda o estacionamento das ruas ao redor", descricao: "Texto de exemplo: as vagas da praça ficam livres só depois das 14h.", bairro: "Méier", lat: -22.902, lng: -43.279, severidade: 1, haMin: 320 },
+  { tipo: "arvore_caida", titulo: "Ventania derruba árvore sobre a fiação de uma rua residencial", descricao: "Texto de exemplo: a rua segue fechada para carros até a poda e o reparo da rede.", bairro: "Grajaú", lat: -22.921, lng: -43.262, severidade: 2, haMin: 600 },
+  { tipo: "luz_queimada", titulo: "Trecho da orla segue com postes apagados à noite", descricao: "Texto de exemplo: moradores pedem reparo de seis postes perto do Posto 4.", bairro: "Copacabana", lat: -22.974, lng: -43.188, severidade: 1, haMin: 900 },
+  { tipo: "buraco", titulo: "Moradores cobram conserto de cratera em rua movimentada", descricao: "Texto de exemplo: o buraco ocupa meia faixa e já foi sinalizado com cones.", bairro: "Madureira", lat: -22.874, lng: -43.34, severidade: 1, haMin: 1200 },
+];
+
+/** Notícias fictícias relativas a `agora`, todas com `exemplo: true`, sem link e com a fonte "Notícia de exemplo (fictícia)". */
+export function noticiasExemplo(agora: Date = new Date()): Evento[] {
+  return MOLDES_NOTICIA.map(({ haMin, ...m }, i) => {
+    const inicio = new Date(agora.getTime() - haMin * 60_000);
+    return {
+      ...m,
+      id: `exemplo-noticia-${i + 1}`,
+      categoria: categoriaDo(m.tipo),
+      inicio: inicio.toISOString(),
+      expira_em: new Date(inicio.getTime() + TIPOS[m.tipo].validadeH * 3_600_000).toISOString(),
+      fonte: FONTE_NOTICIA_EXEMPLO,
+      origem: "noticia",
+      confianca: "relato",
+      confirmacoes: 1,
+      exemplo: true,
+    };
+  });
+}
+
 const ORIGENS: readonly Origem[] = ["oficial", "noticia", "usuario"];
 
 /**

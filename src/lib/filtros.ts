@@ -40,10 +40,13 @@ export function lerFiltros(params: FonteDeParametros): Filtros {
   return { aba, bairro, tipos };
 }
 
-/** Monta a query string só com o que foge do padrão (sem o `?`). */
-export function paraQuery(f: Filtros): string {
+/**
+ * Monta a query string (sem o `?`). A `aba` só vai quando a pessoa está dentro do app (inclusive no Mapa): é ela que diz em que tela a
+ * página abre. Sem `aba`, recarregar volta para a tela inicial; com ela, para a mesma aba.
+ */
+export function paraQuery(f: Filtros, dentroDoApp = true): string {
   const p = new URLSearchParams();
-  if (f.aba !== "mapa") p.set("aba", f.aba);
+  if (dentroDoApp) p.set("aba", f.aba);
   if (f.bairro) p.set("bairro", f.bairro);
   if (f.tipos.length > 0) p.set("tipos", f.tipos.join(","));
   return p.toString();

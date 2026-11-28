@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { normalizar, resolverBairro } from "./bairros";
-import { estaAtivo, eventosExemplo, horaDoRio, lerLinhaDoBanco } from "./eventos";
+import { comNoticiasDeExemplo } from "./api";
+import { estaAtivo, eventosExemplo, FONTE_NOTICIA_EXEMPLO, horaDoRio, lerLinhaDoBanco, noticiasExemplo } from "./eventos";
 import { FILTROS_PADRAO, filtrarEventos, lerFiltros, maisNovosPrimeiro, paraQuery, slugDoBairro } from "./filtros";
 import { dentroDoRio, distanciaAoSegmentoKm, distanciaKm } from "./geo";
 import { caminhoParaLinha, circuloPoligono, eventosParaPontos, nomeDoBalao, pontoNoCaminho, rumoEntre } from "./mapa-dados";
@@ -16,6 +17,25 @@ describe("eventos", () => {
     const lista = eventosExemplo(AGORA);
     expect(lista.length).toBeGreaterThan(10);
     expect(lista.every((e) => e.exemplo && estaAtivo(e, AGORA))).toBe(true);
+  });
+
+  it("histórico de notícias de exemplo: fictícias, ativas, sem link e com a fonte dizendo que é exemplo", () => {
+    const lista = noticiasExemplo(AGORA);
+    expect(lista.length).toBeGreaterThanOrEqual(10);
+    expect(lista.every((e) => e.exemplo && e.origem === "noticia" && estaAtivo(e, AGORA))).toBe(true);
+    expect(lista.every((e) => !e.url && e.fonte === FONTE_NOTICIA_EXEMPLO)).toBe(true);
+    // Espalhadas pelas horas, não todas de agora.
+    expect(new Set(lista.map((e) => e.inicio)).size).toBe(lista.length);
+  });
+
+  it("junta as notícias de exemplo sem tirar nenhuma real", () => {
+    const real = { ...eventosExemplo(AGORA)[0], id: "real-1", exemplo: false, fonte: "Alerta Rio" };
+    const junto = comNoticiasDeExemplo([real], AGORA);
+    expect(junto[0]).toEqual(real);
+    expect(junto.filter((e) => !e.exemplo)).toEqual([real]);
+    expect(junto.filter((e) => e.exemplo).length).toBe(noticiasExemplo(AGORA).length);
+    // Recarregar não duplica.
+    expect(comNoticiasDeExemplo(junto, AGORA).length).toBe(junto.length);
   });
 
   it("evento expirado não está ativo", () => {
@@ -63,9 +83,12 @@ describe("filtros na URL", () => {
   });
 
   it("ida e volta da query e padrão vazio", () => {
-    expect(paraQuery(FILTROS_PADRAO)).toBe("");
+    expect(paraQuery(FILTROS_PADRAO)).toBe("aba=mapa");
+    expect(paraQuery(FILTROS_PADRAO, false)).toBe("");
     const f = { aba: "feed" as const, bairro: "tijuca", tipos: ["chuva" as const] };
     expect(lerFiltros(params(paraQuery(f)))).toEqual(f);
+    // Na tela inicial a aba sai da URL (recarregar não pode pular para o Feed), mas bairro e tipos ficam.
+    expect(paraQuery(f, false)).toBe("bairro=tijuca&tipos=chuva");
   });
 
   it("filtra por bairro e tipo, e ordena do mais novo", () => {

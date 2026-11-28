@@ -37,6 +37,7 @@ export function Feed({ eventos, agora, filtros, onFiltros, origem, carregando, t
   const novos = filtrados.filter((e) => !ids.has(e.id));
   const visiveis = filtrados.filter((e) => ids.has(e.id));
   const bairro = bairroPorSlug(filtros.bairro);
+  const temExemplo = visiveis.some((e) => e.exemplo);
 
   function alternarTipo(tipo: EventoTipo) {
     const tem = filtros.tipos.includes(tipo);
@@ -83,6 +84,12 @@ export function Feed({ eventos, agora, filtros, onFiltros, origem, carregando, t
         )}
         {origem === "servidor" && <span>{tempoReal ? "Atualizando em tempo real." : "Atualiza a cada 30 segundos."}</span>}
       </p>
+      {temExemplo && (
+        <p className="feed__estado">
+          Os alertas com o selo <span className="selo-exemplo">exemplo</span> são <strong>fictícios</strong>, só para mostrar como o feed
+          funciona. As notícias reais trazem o nome do veículo e o link da fonte.
+        </p>
+      )}
 
       {novos.length > 0 && (
         <button type="button" className="botao botao--led feed__novos" onClick={() => setLida({ chave, ids: new Set(filtrados.map((e) => e.id)) })}>
