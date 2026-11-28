@@ -1,0 +1,271 @@
+"use client";
+
+import * as maplibregl from "maplibre-gl";
+import type { GeoJSONSource, LngLatBoundsLike, Map as MapaGL, MapGeoJSONFeature, MapMouseEvent } from "maplibre-gl";
+import "maplibre-gl/dist/maplibre-gl.css";
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
+import type { Rota } from "@/lib/api";
+import type { Evento } from "@/lib/eventos";
+import { RIO_BOUNDS, RIO_CENTRO, type LatLng } from "@/lib/geo";
+import { svgDoIcone } from "@/lib/icones-dados";
+import { caminhoParaLinha, eventosParaPontos } from "@/lib/mapa-dados";
+import { aplicarEstiloDoMapa } from "@/lib/mapa-estilo";
+import { LISTA_TIPOS, categoriaDo, type Categoria, type EventoTipo } from "@/lib/tipos";
+
+maplibregl.setWorkerUrl("/maplibre/maplibre-gl-worker.mjs");
+
+const ESTILO = { escuro: "https://tiles.openfreemap.org/styles/dark", claro: "https://tiles.openfreemap.org/styles/positron" };
+
+/** Cores da identidade (tokens.css) para o que não lê CSS: canvas e camadas do mapa. Índice 0 = escuro, 1 = claro. */
+const CATEGORIA: Record<Categoria, readonly [string, string]> = {
+  seguranca: ["#FF5F57", "#C42B24"],
+  mobilidade: ["#FFA23A", "#A35200"],
+  clima: ["#4FA8FF", "#1462C4"],
+  zeladoria: ["#3FC98A", "#11784C"],
+  geral: ["#A3ACB9", "#5B6470"],
+};
+const MARCA = ["#FF5CB8", "#C0157A"] as const;
+const FUNDO = ["#0E1116", "#F6F5F2"] as const;
+const TEXTO = ["#ECEFF3", "#15181D"] as const;
+const SOBRE_CATEGORIA = ["#0E1116", "#FFFFFF"] as const;
+
+export interface MapaCelularHandle {
+  centro: () => LatLng | null;
+}
+export interface Voo {
+  lat: number;
+  lng: number;
+  zoom?: number;
+  chave: number;
+}
+
+interface Props {
+  eventos: readonly Evento[];
+  selecionadoId: string | null;
+  onSelecionar: (id: string | null) => void;
+  voo: Voo | null;
+  rota: Rota | null;
+  usuario: LatLng | null;
+  /** Alfinete fixo no centro para escolher o local do reporte. */
+  escolhendo: boolean;
+  onErro: () => void;
+  ref?: Ref<MapaCelularHandle>;
+}
+
+const vazio = { type: "FeatureCollection" as const, features: [] };
+
+function temaAtual(): 0 | 1 {
+  return window.matchMedia("(prefers-color-scheme: light)").matches ? 1 : 0;
+}
+
+/** Balão: gota na cor da categoria, borda na cor do fundo (tracejada quando não confirmado) e o ícone do tipo. */
+async function criarBalao(tipo: EventoTipo, relato: boolean, tema: 0 | 1): Promise<ImageData> {
+  const escala = 2;
+  const c = document.createElement("canvas");
+  c.width = 40 * escala;
+  c.height = 50 * escala;
+  const ctx = c.getContext("2d");
+  if (!ctx) throw new Error("Canvas indisponível");
+  ctx.scale(escala, escala);
+  ctx.beginPath();
+  ctx.moveTo(20, 48);
+  ctx.bezierCurveTo(20, 48, 3, 32.5, 3, 20);
+  ctx.arc(20, 20, 17, Math.PI, 0, false);
+  ctx.bezierCurveTo(37, 32.5, 20, 48, 20, 48);
+  ctx.closePath();
+  ctx.fillStyle = CATEGORIA[categoriaDo(tipo)][tema];
+  ctx.fill();
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = FUNDO[tema];
+  ctx.setLineDash(relato ? [4, 3] : []);
+  ctx.stroke();
+  const img = new Image();
+  img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgDoIcone(tipo, SOBRE_CATEGORIA[tema], 48))}`;
+  await img.decode();
+  ctx.drawImage(img, 10, 9, 20, 20);
+  return ctx.getImageData(0, 0, c.width, c.height);
+}
+
+/** Mapa do app de celular: visto de cima, limitado ao Rio, com balões por tipo, grupos, rota e "você" em magenta. */
+export function MapaCelular({ eventos, selecionadoId, onSelecionar, voo, rota, usuario, escolhendo, onErro, ref }: Props) {
+  const caixa = useRef<HTMLDivElement>(null);
+  const mapa = useRef<MapaGL | null>(null);
+  const [pronto, setPronto] = useState(false);
+  const aoSelecionar = useRef(onSelecionar);
+  const aoErro = useRef(onErro);
+  const escolhendoAgora = useRef(escolhendo);
+  useEffect(() => {
+    aoSelecionar.current = onSelecionar;
+    aoErro.current = onErro;
+    escolhendoAgora.current = escolhendo;
+  });
+
+  useImperativeHandle(ref, () => ({
+    centro: () => {
+      const c = mapa.current?.getCenter();
+      return c ? ([c.lat, c.lng] as const) : null;
+    },
+  }));
+
+  useEffect(() => {
+    if (!caixa.current) return;
+    let vivo = true;
+    const tema = temaAtual();
+    let m: MapaGL;
+    try {
+      m = new maplibregl.Map({
+        container: caixa.current,
+        style: tema === 1 ? ESTILO.claro : ESTILO.escuro,
+        center: [RIO_CENTRO[1], RIO_CENTRO[0]],
+        zoom: 11.4,
+        minZoom: 9.5,
+        maxZoom: 18,
+        maxBounds: RIO_BOUNDS as unknown as LngLatBoundsLike,
+        attributionControl: { compact: true },
+        pitchWithRotate: false,
+      });
+    } catch {
+      // Sem WebGL2 (aparelho antigo ou navegador restrito): o app segue com o Feed.
+      aoErro.current();
+      return;
+    }
+    mapa.current = m;
+    m.on("error", () => {
+      if (vivo && !m.loaded()) aoErro.current();
+    });
+    m.on("load", async () => {
+      try {
+        aplicarEstiloDoMapa(m);
+        await Promise.all(
+          LISTA_TIPOS.flatMap((tipo) =>
+            [false, true].map(async (relato) => {
+              const nome = `pin-${tipo}-${relato ? "r" : "f"}`;
+              const dados = await criarBalao(tipo, relato, tema);
+              if (vivo && !m.hasImage(nome)) m.addImage(nome, dados, { pixelRatio: 2 });
+            }),
+          ),
+        );
+        if (!vivo) return;
+        m.addSource("rota", { type: "geojson", data: vazio });
+        m.addLayer({ id: "rota-borda", type: "line", source: "rota", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": FUNDO[tema], "line-width": 11 } });
+        m.addLayer({ id: "rota-linha", type: "line", source: "rota", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": MARCA[tema], "line-width": 6 } });
+        m.addSource("ocorrencias", { type: "geojson", data: vazio, cluster: true, clusterRadius: 44, clusterMaxZoom: 14 });
+        m.addLayer({
+          id: "grupos",
+          type: "circle",
+          source: "ocorrencias",
+          filter: ["has", "point_count"],
+          paint: { "circle-color": TEXTO[tema], "circle-radius": ["step", ["get", "point_count"], 17, 5, 21, 15, 26], "circle-stroke-width": 3, "circle-stroke-color": FUNDO[tema] },
+        });
+        m.addLayer({
+          id: "grupos-numero",
+          type: "symbol",
+          source: "ocorrencias",
+          filter: ["has", "point_count"],
+          layout: { "text-field": ["get", "point_count_abbreviated"], "text-font": ["Noto Sans Regular"], "text-size": 14, "text-allow-overlap": true },
+          paint: { "text-color": FUNDO[tema] },
+        });
+        m.addLayer({
+          id: "selecionado",
+          type: "circle",
+          source: "ocorrencias",
+          filter: ["==", ["get", "id"], ""],
+          paint: { "circle-radius": 30, "circle-color": MARCA[tema], "circle-opacity": 0.16, "circle-stroke-color": MARCA[tema], "circle-stroke-width": 2, "circle-translate": [0, -24], "circle-translate-anchor": "viewport" },
+        });
+        m.addLayer({
+          id: "pontos",
+          type: "symbol",
+          source: "ocorrencias",
+          filter: ["!", ["has", "point_count"]],
+          layout: { "icon-image": ["get", "icone"], "icon-anchor": "bottom", "icon-allow-overlap": true },
+        });
+        m.on("click", "grupos", async (e: MapMouseEvent & { features?: MapGeoJSONFeature[] }) => {
+          const f = e.features?.[0];
+          const id = f?.properties?.cluster_id;
+          if (f && typeof id === "number" && f.geometry.type === "Point") {
+            const zoom = await (m.getSource("ocorrencias") as GeoJSONSource).getClusterExpansionZoom(id);
+            m.easeTo({ center: f.geometry.coordinates as [number, number], zoom: zoom + 0.3 });
+          }
+        });
+        m.on("click", "pontos", (e: MapMouseEvent & { features?: MapGeoJSONFeature[] }) => {
+          const id = e.features?.[0]?.properties?.id;
+          if (typeof id === "string") aoSelecionar.current(id);
+        });
+        m.on("click", (e: MapMouseEvent) => {
+          if (escolhendoAgora.current) return;
+          if (m.queryRenderedFeatures(e.point, { layers: ["pontos", "grupos"] }).length === 0) aoSelecionar.current(null);
+        });
+        for (const camada of ["grupos", "pontos"]) {
+          m.on("mouseenter", camada, () => (m.getCanvas().style.cursor = "pointer"));
+          m.on("mouseleave", camada, () => (m.getCanvas().style.cursor = ""));
+        }
+        setPronto(true);
+      } catch {
+        if (vivo) aoErro.current();
+      }
+    });
+    return () => {
+      vivo = false;
+      setPronto(false);
+      m.remove();
+      mapa.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!pronto || !mapa.current) return;
+    (mapa.current.getSource("ocorrencias") as GeoJSONSource | undefined)?.setData(eventosParaPontos(eventos) as never);
+  }, [eventos, pronto]);
+
+  useEffect(() => {
+    if (!pronto || !mapa.current) return;
+    mapa.current.setFilter("selecionado", ["==", ["get", "id"], selecionadoId ?? ""]);
+  }, [selecionadoId, pronto]);
+
+  useEffect(() => {
+    if (!pronto || !mapa.current || !voo) return;
+    mapa.current.flyTo({ center: [voo.lng, voo.lat], zoom: voo.zoom ?? 15, speed: 1.4 });
+  }, [voo, pronto]);
+
+  useEffect(() => {
+    const m = mapa.current;
+    if (!pronto || !m) return;
+    (m.getSource("rota") as GeoJSONSource | undefined)?.setData((rota ? caminhoParaLinha(rota.caminho) : vazio) as never);
+    if (rota && rota.caminho.length > 1) {
+      const lats = rota.caminho.map((p) => p[0]);
+      const lngs = rota.caminho.map((p) => p[1]);
+      m.fitBounds(
+        [
+          [Math.min(...lngs), Math.min(...lats)],
+          [Math.max(...lngs), Math.max(...lats)],
+        ],
+        { padding: { top: 170, bottom: 340, left: 40, right: 40 }, duration: 700 },
+      );
+    }
+  }, [rota, pronto]);
+
+  useEffect(() => {
+    const m = mapa.current;
+    if (!m || !pronto || !usuario) return;
+    const el = document.createElement("div");
+    el.className = "cel-voce";
+    const marca = new maplibregl.Marker({ element: el }).setLngLat([usuario[1], usuario[0]]).addTo(m);
+    return () => {
+      marca.remove();
+    };
+  }, [usuario, pronto]);
+
+  return (
+    <div className="cel-mapa" role="region" aria-label="Mapa do Rio com as ocorrências. A lista completa e acessível está na aba Feed.">
+      <div ref={caixa} className="cel-mapa__tela" />
+      {escolhendo && (
+        <div className="cel-mapa__alfinete" aria-hidden="true">
+          <svg viewBox="0 0 36 44" width="40" height="48">
+            <path d="M18 2C9.2 2 2.5 8.7 2.5 17.2 2.5 28 18 42 18 42S33.5 28 33.5 17.2C33.5 8.7 26.8 2 18 2z" fill="var(--cor-marca)" stroke="var(--cor-fundo)" strokeWidth="2" />
+            <circle cx="18" cy="17" r="5.5" fill="var(--cor-sobre-marca)" />
+          </svg>
+        </div>
+      )}
+    </div>
+  );
+}
