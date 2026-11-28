@@ -46,7 +46,8 @@ self.addEventListener("notificationclick", (evento) => {
       for (const janela of janelas) {
         if ("focus" in janela) return janela.focus();
       }
-      return self.clients.openWindow("/");
+      const url = evento.notification.data && typeof evento.notification.data.url === "string" && evento.notification.data.url.startsWith("/") ? evento.notification.data.url : "/";
+      return self.clients.openWindow(url);
     }),
   );
 });

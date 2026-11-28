@@ -676,6 +676,75 @@
   cursor: pointer;
 }
 
+/* ---------- Avisos de perto de mim ---------- */
+.cel-topo__botoes {
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+}
+.cel-sino[aria-pressed="true"] {
+  background: var(--cor-marca);
+  border-color: var(--cor-marca);
+}
+.cel-sino[aria-pressed="true"] svg {
+  color: var(--cor-sobre-marca);
+}
+.cel-sino svg {
+  width: 18px;
+  height: 18px;
+}
+.cel-alerta-perto {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: calc(10px + var(--cel-topo-seguro));
+  z-index: 60;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 8px 10px 12px;
+  border-radius: var(--raio-cartao);
+  background: var(--cor-superficie);
+  border: 1.5px solid var(--cor-marca);
+  box-shadow: var(--sombra-flutuante);
+  animation: cel-sobe var(--dur-entrada) var(--curva-saida);
+}
+.cel-alerta-perto__icone {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--cor-marca);
+  color: var(--cor-sobre-marca);
+}
+.cel-alerta-perto__texto {
+  flex: 1;
+  min-width: 0;
+}
+.cel-alerta-perto__texto strong {
+  font: var(--texto-botao);
+}
+.cel-alerta-perto__texto p {
+  margin: 2px 0 0;
+  font: var(--texto-apoio);
+  color: var(--cor-texto-apoio);
+}
+.cel-alerta-perto__texto .cel-link {
+  padding: 6px 0 0;
+}
+.cel-alerta-perto__fechar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--cor-texto-apoio);
+  cursor: pointer;
+}
+
 /* ---------- Assistente ---------- */
 .cel-assistente {
   position: absolute;

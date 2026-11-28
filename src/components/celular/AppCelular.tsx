@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Lugar, Rota } from "@/lib/api";
 import { BAIRROS } from "@/lib/bairros";
 import type { Evento } from "@/lib/eventos";
@@ -9,6 +9,7 @@ import { bairroPorSlug, filtrarEventos, maisNovosPrimeiro, slugDoBairro } from "
 import { dentroDoRio, type LatLng } from "@/lib/geo";
 import { LISTA_TIPOS, TIPOS, type EventoTipo } from "@/lib/tipos";
 import { descricaoDoLocal, useEnderecoDoPonto } from "@/lib/useEnderecoDoPonto";
+import { useAvisosPerto, type AvisoNaTela } from "@/lib/useAvisosPerto";
 import { useOcorrencias } from "@/lib/useOcorrencias";
 import { Icone } from "../icones";
 import { Abertura } from "./Abertura";
@@ -48,6 +49,16 @@ export function AppCelular() {
   const [centroAlfinete, setCentroAlfinete] = useState<LatLng | null>(null);
   const [rota, setRota] = useState<Rota | null>(null);
   const [usuario, setUsuario] = useState<LatLng | null>(null);
+  const [alertaPerto, setAlertaPerto] = useState<AvisoNaTela | null>(null);
+  const avisosPerto = useAvisosPerto(dados.eventos, setAlertaPerto);
+  // Com os avisos ligados, o ponto "você" no mapa acompanha a localização.
+  const localDosAvisos = avisosPerto.local;
+  const usuarioNoMapa = localDosAvisos ?? usuario;
+  useEffect(() => {
+    if (!alertaPerto) return;
+    const t = window.setTimeout(() => setAlertaPerto(null), 8000);
+    return () => window.clearTimeout(t);
+  }, [alertaPerto]);
   const [voo, setVoo] = useState<Voo | null>(null);
   const [mapaFalhou, setMapaFalhou] = useState(false);
   const [aviso, setAviso] = useState<{ titulo: string; texto: string } | null>(null);
@@ -221,7 +232,7 @@ export function AppCelular() {
             onSelecionar={setSelecionadoId}
             voo={voo}
             rota={rota}
-            usuario={usuario}
+            usuario={usuarioNoMapa}
             escolhendo={escolhendoLocal}
             onCentro={setCentroAlfinete}
             onErro={() => setMapaFalhou(true)}
@@ -244,6 +255,18 @@ export function AppCelular() {
               </button>
               <button type="button" className="cel-pilula cel-pilula--icone" onClick={minhaLocalizacaoNoMapa} aria-label="Minha localização">
                 <Icone id="local" />
+              </button>
+              <button
+                type="button"
+                className="cel-pilula cel-pilula--icone cel-sino"
+                aria-pressed={avisosPerto.ligado}
+                aria-label={avisosPerto.ligado ? "Desligar avisos de ocorrências perto de mim" : "Avisar quando algo acontecer perto de mim"}
+                onClick={() => (avisosPerto.ligado ? avisosPerto.desligar() : void avisosPerto.ligar())}
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+                  {!avisosPerto.ligado && <path d="M3 3l18 18" />}
+                </svg>
               </button>
             </div>
             <Instalar compacto />
@@ -427,6 +450,37 @@ export function AppCelular() {
             onVerNoMapa={verNoMapa}
           />
         </>
+      )}
+
+      {alertaPerto && (
+        <div className="cel-alerta-perto" role="alert">
+          <span className="cel-alerta-perto__icone" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+            </svg>
+          </span>
+          <div className="cel-alerta-perto__texto">
+            <strong>{alertaPerto.titulo}</strong>
+            <p>{alertaPerto.texto}</p>
+            {alertaPerto.evento && (
+              <button
+                type="button"
+                className="cel-link"
+                onClick={() => {
+                  if (alertaPerto.evento) verNoMapa(alertaPerto.evento);
+                  setAlertaPerto(null);
+                }}
+              >
+                Ver no mapa
+              </button>
+            )}
+          </div>
+          <button type="button" className="cel-alerta-perto__fechar" aria-label="Fechar aviso" onClick={() => setAlertaPerto(null)}>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+        </div>
       )}
 
       {detalhe && <Detalhe evento={detalhe} agora={dados.agora} onVoltar={() => setDetalheId(null)} onVerNoMapa={verNoMapa} onConfirmado={() => void dados.recarregar()} />}
