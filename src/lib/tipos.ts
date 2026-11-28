@@ -49,14 +49,20 @@ export const ROTULO_CATEGORIA: Record<Categoria, string> = {
   geral: "Geral",
 };
 
-/** Cor de cada categoria (direção visual, opção B). Nunca é o único sinal: sempre vem com ícone e rótulo. */
+/**
+ * Cor de cada categoria. Nunca é o único sinal: sempre vem com ícone e rótulo.
+ * Clima é azul-céu e segurança é azul-royal (dois azuis, fáceis de separar); todas passam de 4,5:1 sobre o fundo #101215.
+ */
 export const COR_CATEGORIA: Record<Categoria, string> = {
-  seguranca: "#ff5a4f",
+  seguranca: "#6f7bff",
   mobilidade: "#3dbe63",
-  clima: "#4d9bff",
-  zeladoria: "#ffb000",
-  geral: "#c3c8d0",
+  clima: "#38bdf8",
+  zeladoria: "#ff8a3d",
+  geral: "#ffe14d",
 };
+
+/** Cor da rota no mapa (e dos pontos A e B). Fica fora das cores das categorias para nunca ser confundida com uma ocorrência. */
+export const COR_ROTA = "#ff2bd6";
 
 export const CONFIANCA_ROTULO: Record<Confianca, string> = {
   oficial: "oficial",

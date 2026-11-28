@@ -50,25 +50,6 @@ export function circuloPoligono(lat: number, lng: number, raioM: number, passos 
   return anel;
 }
 
-export interface PropsColuna {
-  id: string;
-  cor: string;
-  /** Altura em metros: quanto mais grave, mais alta. */
-  altura: number;
-}
-
-/** Colunas de luz em 3D sobre cada ocorrência (altura pela gravidade, mais alta se há confirmações). */
-export function eventosParaColunas(eventos: readonly Evento[]): Colecao<Poligono, PropsColuna> {
-  return {
-    type: "FeatureCollection",
-    features: eventos.map((e) => ({
-      type: "Feature",
-      geometry: { type: "Polygon", coordinates: [circuloPoligono(e.lat, e.lng, 55 + e.severidade * 10)] },
-      properties: { id: e.id, cor: COR_CATEGORIA[e.categoria], altura: 140 + e.severidade * 140 + Math.min(e.confirmacoes - 1, 3) * 60 },
-    })),
-  };
-}
-
 export function caminhoParaLinha(caminho: readonly LatLng[]): Linha {
   return { type: "LineString", coordinates: caminho.map(([lat, lng]) => [lng, lat]) };
 }

@@ -3,7 +3,7 @@ import { normalizar, resolverBairro } from "./bairros";
 import { estaAtivo, eventosExemplo, horaDoRio, lerLinhaDoBanco } from "./eventos";
 import { FILTROS_PADRAO, filtrarEventos, lerFiltros, maisNovosPrimeiro, paraQuery, slugDoBairro } from "./filtros";
 import { dentroDoRio, distanciaAoSegmentoKm, distanciaKm } from "./geo";
-import { caminhoParaLinha, circuloPoligono, eventosParaColunas, eventosParaPontos, nomeDoBalao, pontoNoCaminho, rumoEntre } from "./mapa-dados";
+import { caminhoParaLinha, circuloPoligono, eventosParaPontos, nomeDoBalao, pontoNoCaminho, rumoEntre } from "./mapa-dados";
 import { MODOS } from "./modos";
 import { CHAVE_MUDO, GerenteDeSom, type AudioLike } from "./som";
 import { TIPOS } from "./tipos";
@@ -95,12 +95,11 @@ describe("ocorrências no caminho", () => {
 });
 
 describe("dados do mapa", () => {
-  it("pontos e colunas têm uma feição por evento, com [lng, lat]", () => {
+  it("pontos têm uma feição por evento, com [lng, lat]", () => {
     const lista = eventosExemplo(AGORA);
     const pontos = eventosParaPontos(lista);
     expect(pontos.features).toHaveLength(lista.length);
     expect(pontos.features[0].geometry.coordinates).toEqual([lista[0].lng, lista[0].lat]);
-    expect(eventosParaColunas(lista).features.length).toBe(lista.length);
   });
 
   it("balão tracejado só para relato", () => {

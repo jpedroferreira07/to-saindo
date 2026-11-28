@@ -9,11 +9,11 @@ maplibregl.setWorkerUrl("/maplibre/maplibre-gl-worker.mjs");
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { RIO_BOUNDS, RIO_CENTRO, type LatLng } from "@/lib/geo";
 import { svgDoIcone } from "@/lib/icones-dados";
-import { caminhoParaLinha, eventosParaColunas, eventosParaPontos, pontoNoCaminho, rumoEntre } from "@/lib/mapa-dados";
+import { caminhoParaLinha, eventosParaPontos, pontoNoCaminho, rumoEntre } from "@/lib/mapa-dados";
 import type { Evento } from "@/lib/eventos";
 import type { ModoId } from "@/lib/modos";
 import type { Rota } from "@/lib/api";
-import { COR_CATEGORIA, LISTA_TIPOS, categoriaDo, type EventoTipo } from "@/lib/tipos";
+import { COR_CATEGORIA, COR_ROTA, LISTA_TIPOS, categoriaDo, type EventoTipo } from "@/lib/tipos";
 
 const ESTILO = "https://tiles.openfreemap.org/styles/dark";
 const LED = "#ffb000";
@@ -31,6 +31,8 @@ export interface VooPara {
   lat: number;
   lng: number;
   zoom?: number;
+  /** Quando há, o mapa enquadra esta área (sudoeste e nordeste, em [lng, lat]) em vez de voar para um ponto. */
+  limites?: [[number, number], [number, number]];
   /** Muda a cada pedido, para voar de novo mesmo para o mesmo lugar. */
   chave: number;
 }
@@ -96,7 +98,7 @@ function elementoDoPonto(letra: string): HTMLElement {
   return el;
 }
 
-/** Mapa do Rio (MapLibre + OpenFreeMap), limitado à cidade, com prédios e colunas de luz em 3D. */
+/** Mapa do Rio (MapLibre + OpenFreeMap), limitado à cidade, com prédios em 3D. */
 export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, modo, escolhendoLocal, vista3d, visivel, usuario, onErro, ref }: Props) {
   const caixa = useRef<HTMLDivElement>(null);
   const mapa = useRef<MapaGL | null>(null);
@@ -136,6 +138,8 @@ export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, 
       bearing: em3d.current ? BEARING_3D : 0,
       maxBounds: RIO_BOUNDS as unknown as LngLatBoundsLike,
       attributionControl: { compact: true },
+      // Telas de alta densidade desenham 4x mais pontos; limitar em 1,5 mantém o mapa nítido e bem mais fluido.
+      pixelRatio: Math.min(window.devicePixelRatio || 1, 1.5),
     });
     mapa.current = m;
     m.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "bottom-right");
@@ -177,20 +181,9 @@ export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, 
           primeiroTexto,
         );
 
-        m.addSource("colunas", { type: "geojson", data: vazio });
-        m.addLayer(
-          {
-            id: "colunas-3d",
-            type: "fill-extrusion",
-            source: "colunas",
-            paint: { "fill-extrusion-color": ["get", "cor"], "fill-extrusion-height": ["get", "altura"], "fill-extrusion-base": 0, "fill-extrusion-opacity": 0.72 },
-          },
-          primeiroTexto,
-        );
-
         m.addSource("rota", { type: "geojson", data: vazio });
         m.addLayer({ id: "rota-borda", type: "line", source: "rota", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": FUNDO, "line-width": 10 } });
-        m.addLayer({ id: "rota-linha", type: "line", source: "rota", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": LED, "line-width": 5 } });
+        m.addLayer({ id: "rota-linha", type: "line", source: "rota", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": COR_ROTA, "line-width": 5 } });
 
         m.addSource("ocorrencias", { type: "geojson", data: vazio, cluster: true, clusterRadius: 46, clusterMaxZoom: 14 });
         m.addLayer({
@@ -225,7 +218,6 @@ export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, 
 
         const camadas3d = em3d.current ? "visible" : "none";
         m.setLayoutProperty("predios-3d", "visibility", camadas3d);
-        m.setLayoutProperty("colunas-3d", "visibility", camadas3d);
 
         m.on("click", "grupos", async (e: MapMouseEvent & { features?: MapGeoJSONFeature[] }) => {
           const f = e.features?.[0];
@@ -263,12 +255,11 @@ export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, 
     };
   }, []);
 
-  /* Dados: balões e colunas 3D. */
+  /* Dados: balões. */
   useEffect(() => {
     const m = mapa.current;
     if (!m || !pronto) return;
     (m.getSource("ocorrencias") as GeoJSONSource | undefined)?.setData(eventosParaPontos(eventos) as never);
-    (m.getSource("colunas") as GeoJSONSource | undefined)?.setData(eventosParaColunas(eventos) as never);
   }, [eventos, pronto]);
 
   useEffect(() => {
@@ -277,20 +268,12 @@ export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, 
     m.setFilter("selecionado", ["==", ["get", "id"], selecionadoId ?? ""]);
   }, [selecionadoId, pronto]);
 
-  /* Voar até um lugar. */
-  useEffect(() => {
-    const m = mapa.current;
-    if (!m || !pronto || !voarPara) return;
-    m.flyTo({ center: [voarPara.lng, voarPara.lat], zoom: voarPara.zoom ?? 14, speed: 1.2, essential: true });
-  }, [voarPara, pronto]);
-
   /* Vista 3D ligada e desligada. */
   useEffect(() => {
     const m = mapa.current;
     if (!m || !pronto) return;
     const v = vista3d ? "visible" : "none";
     m.setLayoutProperty("predios-3d", "visibility", v);
-    m.setLayoutProperty("colunas-3d", "visibility", v);
     if (!escolhendoLocal) m.easeTo({ pitch: vista3d ? PITCH_3D : 0, bearing: vista3d ? BEARING_3D : 0, duration: 900 });
   }, [vista3d, pronto, escolhendoLocal]);
 
@@ -301,6 +284,26 @@ export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, 
     if (escolhendoLocal) m.easeTo({ pitch: 0, bearing: 0, duration: 500 });
     else m.easeTo({ pitch: em3d.current ? PITCH_3D : 0, bearing: em3d.current ? BEARING_3D : 0, duration: 700 });
   }, [escolhendoLocal, pronto]);
+
+  /* Voar até um lugar. Fica depois dos efeitos de inclinação: na abertura do mapa o voo não pode ser cancelado por eles. */
+  const vooAplicado = useRef(0);
+  useEffect(() => {
+    const m = mapa.current;
+    // Com o mapa escondido (aba Feed) o voo espera: ele acontece sozinho quando a aba Mapa abre.
+    if (!m || !pronto || !voarPara || !visivel || vooAplicado.current === voarPara.chave) return;
+    vooAplicado.current = voarPara.chave;
+    m.resize();
+    const camera = {
+      pitch: em3d.current && !escolhendo.current ? PITCH_3D : 0,
+      bearing: em3d.current && !escolhendo.current ? BEARING_3D : 0,
+      essential: true,
+    };
+    if (voarPara.limites) {
+      m.fitBounds(voarPara.limites as LngLatBoundsLike, { ...camera, padding: { top: 190, bottom: 140, left: 100, right: 100 }, maxZoom: voarPara.zoom ?? 16.5, duration: 1600 });
+    } else {
+      m.flyTo({ ...camera, center: [voarPara.lng, voarPara.lat], zoom: voarPara.zoom ?? 14, speed: 1.2 });
+    }
+  }, [voarPara, pronto, visivel]);
 
   /* Mapa escondido (aba Feed) volta com o tamanho certo. */
   useEffect(() => {
@@ -372,6 +375,7 @@ export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, 
   return (
     <div className="mapa" role="region" aria-label="Mapa do Rio de Janeiro com as ocorrências. A lista completa e acessível está na aba Feed.">
       <div ref={caixa} className="mapa__tela" />
+      {rota && (modo === "metro" || modo === "barca") && <div key={modo} className={`mapa__clima mapa__clima--${modo}`} aria-hidden="true" />}
       {escolhendoLocal && (
         <div className="mapa__alfinete" aria-hidden="true">
           <svg viewBox="0 0 24 24" width="44" height="44" fill={FUNDO} stroke={LED} strokeWidth="1.8" strokeLinejoin="round">
