@@ -161,7 +161,7 @@ export function criarFerramentas(ctx: ContextoAgente, estado: EstadoAgente): Too
       const conhecidas = new Set(noCaminho(rota, ctx.eventos, ctx.agora, 3).map((o) => o.evento.id));
       const desconhecida = params.ocorrencias_consideradas.find((id) => !conhecidas.has(id));
       if (desconhecida) throw new Error(`A ocorrência "${desconhecida}" não está perto desta rota. Use só ids devolvidos pelas ferramentas.`);
-      if (/r\d+/i.test(params.resumo)) throw new Error("O resumo cita uma referência interna (r1, r2). Use o nome das vias e salve de novo.");
+      if (/\br\d+\b/i.test(params.resumo)) throw new Error("O resumo cita uma referência interna (r1, r2). Use o nome das vias e salve de novo.");
       const folga = Math.round(params.folga_min);
       const resumo = ctx.versao === 2 && !/^mudou:/i.test(params.resumo.trim()) ? `Mudou: ${params.resumo.trim()}` : params.resumo.trim();
       const saida = horaDeSair(ctx.chegada, rota.duracao_min, folga);
