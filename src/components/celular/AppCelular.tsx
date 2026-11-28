@@ -1,0 +1,403 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import { useCallback, useMemo, useRef, useState } from "react";
+import type { Lugar, Rota } from "@/lib/api";
+import { BAIRROS } from "@/lib/bairros";
+import type { Evento } from "@/lib/eventos";
+import { bairroPorSlug, filtrarEventos, maisNovosPrimeiro, slugDoBairro } from "@/lib/filtros";
+import { dentroDoRio, type LatLng } from "@/lib/geo";
+import { LISTA_TIPOS, TIPOS, type EventoTipo } from "@/lib/tipos";
+import { useOcorrencias } from "@/lib/useOcorrencias";
+import { Icone } from "../icones";
+import { Abertura } from "./Abertura";
+import { Busca } from "./Busca";
+import { Cartao } from "./Cartao";
+import { ComoChegar } from "./ComoChegar";
+import { Detalhe } from "./Detalhe";
+import { Logotipo } from "./Logotipo";
+import type { MapaCelularHandle, Voo } from "./MapaCelular";
+import { Reportar } from "./Reportar";
+
+// O mapa carrega depois do resto: o primeiro desenho não espera o MapLibre.
+const MapaCelular = dynamic(() => import("./MapaCelular").then((m) => m.MapaCelular), {
+  ssr: false,
+  loading: () => (
+    <div className="cel-mapa cel-mapa--carregando" role="status">
+      Carregando o mapa…
+    </div>
+  ),
+});
+
+type Aba = "mapa" | "feed";
+type Folha = null | "reportar" | "rota";
+
+/** App de celular do Tô saindo (PWA): Mapa e Feed, Reportar, Como chegar e o detalhe da ocorrência. */
+export function AppCelular() {
+  const dados = useOcorrencias();
+  const [aba, setAba] = useState<Aba>("mapa");
+  const [bairro, setBairro] = useState<string | null>(null);
+  const [tipos, setTipos] = useState<EventoTipo[]>([]);
+  const [selecionadoId, setSelecionadoId] = useState<string | null>(null);
+  const [detalheId, setDetalheId] = useState<string | null>(null);
+  const [folha, setFolha] = useState<Folha>(null);
+  const [escolhendoLocal, setEscolhendoLocal] = useState(false);
+  const [localReporte, setLocalReporte] = useState<LatLng | null>(null);
+  const [rota, setRota] = useState<Rota | null>(null);
+  const [usuario, setUsuario] = useState<LatLng | null>(null);
+  const [voo, setVoo] = useState<Voo | null>(null);
+  const [mapaFalhou, setMapaFalhou] = useState(false);
+  const [aviso, setAviso] = useState<{ titulo: string; texto: string } | null>(null);
+  const [toast, setToast] = useState("");
+  const [vistos, setVistos] = useState<ReadonlySet<string> | null>(null);
+  const mapa = useRef<MapaCelularHandle>(null);
+  const seqVoo = useRef(0);
+  const lista = useRef<HTMLDivElement>(null);
+
+  const voar = useCallback((lat: number, lng: number, zoom?: number) => setVoo({ lat, lng, zoom, chave: ++seqVoo.current }), []);
+  const filtrados = useMemo(() => maisNovosPrimeiro(filtrarEventos(dados.eventos, { bairro, tipos })), [dados.eventos, bairro, tipos]);
+  const bairroAtual = bairroPorSlug(bairro);
+  const selecionado = dados.eventos.find((e) => e.id === selecionadoId) ?? null;
+  const detalhe = dados.eventos.find((e) => e.id === detalheId) ?? null;
+
+  // Alertas novos: o que chegou depois que a pessoa abriu o Feed (a lista não pula enquanto ela lê).
+  const novos = vistos ? filtrados.filter((e) => !vistos.has(e.id)).length : 0;
+  const listaVisivel = vistos ? filtrados.filter((e) => vistos.has(e.id)) : filtrados;
+
+  function abrirFeed() {
+    setAba("feed");
+    setVistos(new Set(dados.eventos.map((e) => e.id)));
+  }
+
+  function mostrarNovos() {
+    setVistos(new Set(dados.eventos.map((e) => e.id)));
+    lista.current?.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function escolherBairro(slug: string | null) {
+    setBairro(slug);
+    setSelecionadoId(null);
+    const b = bairroPorSlug(slug);
+    if (b) voar(b.lat, b.lng, 13.6);
+  }
+
+  function escolherLugar(l: Lugar) {
+    const b = BAIRROS.find((x) => x.nome === l.nome);
+    if (b) setBairro(slugDoBairro(b.nome));
+    voar(l.lat, l.lng, b ? 13.6 : 15.5);
+  }
+
+  const pegarLocalizacao = useCallback((): Promise<LatLng | null> => {
+    return new Promise((resolver) => {
+      if (!("geolocation" in navigator)) {
+        setAviso({ titulo: "Sem acesso à sua localização", texto: "Este aparelho não informa a localização. Busque um bairro ou endereço." });
+        resolver(null);
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        (p) => {
+          const ponto: LatLng = [p.coords.latitude, p.coords.longitude];
+          if (!dentroDoRio(ponto[0], ponto[1])) {
+            setAviso({ titulo: "Você está fora do Rio", texto: "O app cobre só a cidade do Rio de Janeiro. Busque um bairro para ver o que está acontecendo." });
+            resolver(null);
+            return;
+          }
+          setAviso(null);
+          setUsuario(ponto);
+          resolver(ponto);
+        },
+        () => {
+          setAviso({ titulo: "Sem acesso à sua localização", texto: "Tudo continua funcionando: busque um bairro ou endereço no campo acima." });
+          resolver(null);
+        },
+        { timeout: 8000, maximumAge: 60_000 },
+      );
+    });
+  }, []);
+
+  async function minhaLocalizacaoNoMapa() {
+    const p = await pegarLocalizacao();
+    if (p) voar(p[0], p[1], 15);
+  }
+
+  function verNoMapa(e: Evento) {
+    setDetalheId(null);
+    setFolha(null);
+    setAba("mapa");
+    setSelecionadoId(e.id);
+    voar(e.lat, e.lng, 16);
+  }
+
+  function abrirReporte() {
+    if (!localReporte) {
+      const ponto = usuario ?? (bairroAtual ? ([bairroAtual.lat, bairroAtual.lng] as const) : null);
+      if (ponto) setLocalReporte(ponto);
+    }
+    setFolha("reportar");
+  }
+
+  function ajustarNoMapa() {
+    setAba("mapa");
+    setFolha(null);
+    setEscolhendoLocal(true);
+    if (localReporte) voar(localReporte[0], localReporte[1], 16);
+  }
+
+  function usarEsteLocal() {
+    const c = mapa.current?.centro();
+    if (c) setLocalReporte(c);
+    setEscolhendoLocal(false);
+    setFolha("reportar");
+  }
+
+  async function localReporteDoAparelho() {
+    const p = await pegarLocalizacao();
+    if (p) setLocalReporte(p);
+  }
+
+  function reportePublicado(e: Evento, origem: "servidor" | "exemplo") {
+    if (origem === "exemplo") dados.adicionarLocal(e);
+    else void dados.recarregar();
+    setLocalReporte(null);
+    setToast("Publicado como não confirmado. Obrigado!");
+    window.setTimeout(() => setToast(""), 4000);
+  }
+
+  const resumo = `${filtrados.length} ${filtrados.length === 1 ? "ocorrência ativa" : "ocorrências ativas"}${bairroAtual ? ` em ${bairroAtual.nome}` : " no Rio"}`;
+  const semServidor = dados.origem === "exemplo" && !dados.carregando;
+
+  const seletorBairro = (
+    <label className="cel-seletor">
+      <span className="so-leitor">Bairro</span>
+      <select value={bairro ?? ""} onChange={(e) => escolherBairro(e.target.value || null)}>
+        <option value="">Cidade toda</option>
+        {BAIRROS.map((b) => (
+          <option key={b.nome} value={slugDoBairro(b.nome)}>
+            {b.nome}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+
+  return (
+    <div className="cel" data-aba={aba}>
+      <Abertura />
+
+      {/* ---------- Mapa ---------- */}
+      <section className="cel-aba" hidden={aba !== "mapa"} aria-label="Mapa">
+        {mapaFalhou ? (
+          <div className="cel-estado">
+            <span className="cel-estado__icone">
+              <Icone id="mapa" />
+            </span>
+            <h2 className="cel-subtitulo">O mapa não carregou neste aparelho</h2>
+            <p className="cel-apoio">As mesmas ocorrências estão no Feed, em lista.</p>
+            <button type="button" className="cel-botao" onClick={abrirFeed}>
+              Abrir o Feed
+            </button>
+          </div>
+        ) : (
+          <MapaCelular
+            ref={mapa}
+            eventos={filtrados}
+            selecionadoId={selecionadoId}
+            onSelecionar={setSelecionadoId}
+            voo={voo}
+            rota={rota}
+            usuario={usuario}
+            escolhendo={escolhendoLocal}
+            onErro={() => setMapaFalhou(true)}
+          />
+        )}
+
+        {!escolhendoLocal && folha !== "rota" && (
+          <div className="cel-topo">
+            <Busca rotulo="Buscar bairro, endereço ou lugar" placeholder="Bairro, endereço ou lugar" onEscolher={escolherLugar} />
+            <div className="cel-linha-botoes">
+              {seletorBairro}
+              <button type="button" className="cel-pilula" onClick={() => setFolha("rota")}>
+                <Icone id="rota" /> Como chegar
+              </button>
+              <button type="button" className="cel-pilula cel-pilula--icone" onClick={minhaLocalizacaoNoMapa} aria-label="Minha localização">
+                <Icone id="local" />
+              </button>
+            </div>
+            {aviso && (
+              <div className="cel-aviso-card" role="alert">
+                <Icone id="local" />
+                <div>
+                  <strong>{aviso.titulo}</strong>
+                  <p>{aviso.texto}</p>
+                </div>
+                <button type="button" className="cel-link" onClick={() => setAviso(null)}>
+                  Entendi
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {escolhendoLocal && (
+          <div className="cel-barra-alfinete" role="region" aria-label="Escolher o local do reporte">
+            <p>Arraste o mapa para colocar o alfinete no local.</p>
+            <div className="cel-linha-botoes">
+              <button type="button" className="cel-botao" onClick={usarEsteLocal}>
+                Usar este local
+              </button>
+              <button
+                type="button"
+                className="cel-botao cel-botao--secundario"
+                onClick={() => {
+                  setEscolhendoLocal(false);
+                  setFolha("reportar");
+                }}
+              >
+                Cancelar
+              </button>
+            </div>
+          </div>
+        )}
+
+        {!escolhendoLocal && !folha && (
+          <div className="cel-painel-mapa">
+            {selecionado ? (
+              <>
+                <Cartao evento={selecionado} agora={dados.agora} onAbrir={(e) => setDetalheId(e.id)} compacto />
+                <button type="button" className="cel-link cel-link--direita" onClick={() => setDetalheId(selecionado.id)}>
+                  Ver detalhes
+                </button>
+              </>
+            ) : (
+              <p className="cel-resumo" role="status">
+                {dados.carregando && dados.eventos.length === 0 ? "Carregando as ocorrências…" : <><strong className="cel-numero">{filtrados.length}</strong> {resumo.replace(/^\d+ /, "")}</>}
+                {semServidor ? " · avisos de exemplo" : ""}
+              </p>
+            )}
+          </div>
+        )}
+
+        {folha === "rota" && (
+          <ComoChegar eventos={dados.eventos} rota={rota} onRota={setRota} pegarLocalizacao={pegarLocalizacao} onAbrir={(e) => setDetalheId(e.id)} onFechar={() => setFolha(null)} />
+        )}
+      </section>
+
+      {/* ---------- Feed ---------- */}
+      <section className="cel-aba cel-feed" hidden={aba !== "feed"} aria-label="Feed">
+        <header className="cel-cabecalho">
+          <Logotipo className="cel-logo" />
+          {seletorBairro}
+        </header>
+        <fieldset className="cel-filtros">
+          <legend className="so-leitor">Filtrar por tipo</legend>
+          {LISTA_TIPOS.map((t) => {
+            const ativo = tipos.includes(t);
+            return (
+              <button key={t} type="button" className="cel-chip" aria-pressed={ativo} onClick={() => setTipos(ativo ? tipos.filter((x) => x !== t) : [...tipos, t])}>
+                <span data-tipo={t} className="cel-chip__icone">
+                  <Icone id={t} />
+                </span>
+                {TIPOS[t].rotulo}
+              </button>
+            );
+          })}
+        </fieldset>
+        <div className="cel-lista" ref={lista}>
+          {novos > 0 && (
+            <button type="button" className="cel-novos" onClick={mostrarNovos}>
+              ↑ {novos} {novos === 1 ? "novo alerta" : "novos alertas"}
+            </button>
+          )}
+          {semServidor && (
+            <p className="cel-faixa" role="status">
+              Sem conexão com o servidor: mostrando avisos de exemplo.{" "}
+              <button type="button" className="cel-link" onClick={() => void dados.recarregar()}>
+                Tentar de novo
+              </button>
+            </p>
+          )}
+          {dados.carregando && dados.eventos.length === 0 ? (
+            <div role="status" aria-label="Carregando alertas">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="cel-esqueleto" />
+              ))}
+            </div>
+          ) : listaVisivel.length === 0 ? (
+            <div className="cel-estado">
+              <span className="cel-estado__icone">
+                <Icone id="conf-oficial" />
+              </span>
+              <h2 className="cel-subtitulo">Nenhuma ocorrência ativa {bairroAtual ? `em ${bairroAtual.nome}` : "com esses filtros"} agora.</h2>
+              <p className="cel-apoio">Quando algo for registrado, aparece aqui com fonte e horário.</p>
+              <button
+                type="button"
+                className="cel-botao cel-botao--secundario"
+                onClick={() => {
+                  setTipos([]);
+                  escolherBairro(null);
+                }}
+              >
+                Ver a cidade toda
+              </button>
+            </div>
+          ) : (
+            <ul className="cel-cartoes">
+              {listaVisivel.map((e) => (
+                <li key={e.id}>
+                  <Cartao evento={e} agora={dados.agora} onAbrir={(x) => setDetalheId(x.id)} onVerNoMapa={verNoMapa} />
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="cel-creditos">
+            Fontes: Alerta Rio, Fogo Cruzado, notícias com link e reportes de usuários. Avisos marcados como “exemplo” são fictícios. Mapa: © OpenStreetMap, OpenFreeMap. Em
+            risco real, ligue 190 (polícia) ou 193 (bombeiros).
+          </p>
+        </div>
+      </section>
+
+      {!escolhendoLocal && !folha && (
+        <button type="button" className="cel-fab" onClick={abrirReporte}>
+          <Icone id="mais" />
+          Reportar
+        </button>
+      )}
+
+      <nav className="cel-abas" aria-label="Seções do app">
+        <button type="button" className="cel-abas__item" aria-current={aba === "mapa" ? "page" : undefined} onClick={() => setAba("mapa")}>
+          <Icone id="mapa" />
+          Mapa
+        </button>
+        <button type="button" className="cel-abas__item" aria-current={aba === "feed" ? "page" : undefined} onClick={abrirFeed}>
+          <Icone id="feed" />
+          Feed
+        </button>
+      </nav>
+
+      {folha === "reportar" && (
+        <>
+          <div className="cel-veu" aria-hidden="true" onClick={() => setFolha(null)} />
+          <Reportar
+            local={localReporte}
+            onFechar={() => setFolha(null)}
+            onAjustarNoMapa={ajustarNoMapa}
+            onUsarLocalizacao={localReporteDoAparelho}
+            onPublicado={reportePublicado}
+            onVerNoMapa={verNoMapa}
+          />
+        </>
+      )}
+
+      {detalhe && <Detalhe evento={detalhe} agora={dados.agora} onVoltar={() => setDetalheId(null)} onVerNoMapa={verNoMapa} onConfirmado={() => void dados.recarregar()} />}
+
+      {toast && (
+        <p className="cel-toast" role="status">
+          <span className="cel-toast__icone">
+            <Icone id="conf-oficial" />
+          </span>
+          {toast}
+        </p>
+      )}
+    </div>
+  );
+}
