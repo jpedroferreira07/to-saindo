@@ -125,9 +125,14 @@ export function MapaCelular({ eventos, selecionadoId, onSelecionar, voo, rota, u
         minZoom: 9.5,
         maxZoom: 18,
         maxBounds: RIO_BOUNDS as unknown as LngLatBoundsLike,
-        attributionControl: { compact: true },
+        // Créditos no alto, à direita: embaixo ficam o painel e as folhas, que cobririam o texto.
+        attributionControl: false,
         pitchWithRotate: false,
+        dragRotate: false,
+        touchPitch: false,
       });
+      m.addControl(new maplibregl.AttributionControl({ compact: true }), "top-right");
+      m.touchZoomRotate.disableRotation();
     } catch {
       // Sem WebGL2 (aparelho antigo ou navegador restrito): o app segue com o Feed.
       aoErro.current();
@@ -138,6 +143,8 @@ export function MapaCelular({ eventos, selecionadoId, onSelecionar, voo, rota, u
       if (vivo && !m.loaded()) aoErro.current();
     });
     m.on("load", async () => {
+      // Créditos começam recolhidos (só o "i"); tocar abre o texto completo.
+      m.getContainer().querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show");
       try {
         aplicarEstiloDoMapa(m);
         await Promise.all(
@@ -221,31 +228,77 @@ export function MapaCelular({ eventos, selecionadoId, onSelecionar, voo, rota, u
     (mapa.current.getSource("ocorrencias") as GeoJSONSource | undefined)?.setData(eventosParaPontos(eventos) as never);
   }, [eventos, pronto]);
 
+  const eventosAgora = useRef(eventos);
   useEffect(() => {
-    if (!pronto || !mapa.current) return;
-    mapa.current.setFilter("selecionado", ["==", ["get", "id"], selecionadoId ?? ""]);
+    eventosAgora.current = eventos;
+  });
+
+  useEffect(() => {
+    const m = mapa.current;
+    if (!pronto || !m) return;
+    m.setFilter("selecionado", ["==", ["get", "id"], selecionadoId ?? ""]);
+    const e = selecionadoId ? eventosAgora.current.find((x) => x.id === selecionadoId) : null;
+    if (!e) return;
+    // O cartão da ocorrência sobe por cima do mapa: se o balão ficar atrás dele, o mapa desliza para mostrá-lo.
+    requestAnimationFrame(() => {
+      if (m.isMoving()) return; // "Ver no mapa" já está levando o mapa até lá
+      const tela = m.getContainer().getBoundingClientRect();
+      const painel = document.querySelector(".cel-painel-mapa")?.getBoundingClientRect();
+      if (!painel) return;
+      const livreAte = painel.top - tela.top - 24;
+      const ponto = m.project([e.lng, e.lat]);
+      if (ponto.y > livreAte || ponto.y < 140 || ponto.x < 24 || ponto.x > tela.width - 24) {
+        m.easeTo({ center: [e.lng, e.lat], offset: [0, -(tela.bottom - painel.top) / 2 + 20], duration: 500 });
+      }
+    });
   }, [selecionadoId, pronto]);
 
   useEffect(() => {
     if (!pronto || !mapa.current || !voo) return;
-    mapa.current.flyTo({ center: [voo.lng, voo.lat], zoom: voo.zoom ?? 15, speed: 1.4 });
+    mapa.current.flyTo({ center: [voo.lng, voo.lat], zoom: voo.zoom ?? 15, speed: 1.6, curve: 1.2, maxDuration: 1600, essential: true });
   }, [voo, pronto]);
 
   useEffect(() => {
     const m = mapa.current;
     if (!pronto || !m) return;
     (m.getSource("rota") as GeoJSONSource | undefined)?.setData((rota ? caminhoParaLinha(rota.caminho) : vazio) as never);
-    if (rota && rota.caminho.length > 1) {
-      const lats = rota.caminho.map((p) => p[0]);
-      const lngs = rota.caminho.map((p) => p[1]);
-      m.fitBounds(
-        [
-          [Math.min(...lngs), Math.min(...lats)],
-          [Math.max(...lngs), Math.max(...lats)],
-        ],
-        { padding: { top: 170, bottom: 340, left: 40, right: 40 }, duration: 700 },
-      );
-    }
+    if (!rota || rota.caminho.length < 2) return;
+
+    // Início (bolinha) e fim (alfinete) da rota.
+    const inicio = document.createElement("div");
+    inicio.className = "cel-rota-inicio";
+    const fim = document.createElement("div");
+    fim.className = "cel-rota-fim";
+    fim.innerHTML =
+      '<svg viewBox="0 0 36 44" width="30" height="37" aria-hidden="true"><path d="M18 2C9.2 2 2.5 8.7 2.5 17.2 2.5 28 18 42 18 42S33.5 28 33.5 17.2C33.5 8.7 26.8 2 18 2z" fill="var(--cor-marca)" stroke="var(--cor-fundo)" stroke-width="2.5"/><circle cx="18" cy="17" r="5.5" fill="var(--cor-sobre-marca)"/></svg>';
+    const primeiro = rota.caminho[0];
+    const ultimo = rota.caminho[rota.caminho.length - 1];
+    const marcas = [
+      new maplibregl.Marker({ element: inicio }).setLngLat([primeiro[1], primeiro[0]]).addTo(m),
+      new maplibregl.Marker({ element: fim, anchor: "bottom" }).setLngLat([ultimo[1], ultimo[0]]).addTo(m),
+    ];
+
+    // Enquadra a rota na parte do mapa que sobra acima da folha "Como chegar" (a altura dela muda com a tela).
+    const tela = m.getContainer().getBoundingClientRect();
+    const folha = document.querySelector(".cel-folha--rota")?.getBoundingClientRect();
+    const cobertoEmbaixo = folha ? Math.max(0, tela.bottom - folha.top) : 0;
+    const margem = 36;
+    const espacoLivre = tela.height - cobertoEmbaixo;
+    const bottom = espacoLivre > 160 ? cobertoEmbaixo + margem : Math.max(margem, tela.height * 0.45);
+    const top = Math.min(margem + 24, Math.max(12, (tela.height - bottom) / 4));
+    const lados = Math.min(margem, tela.width / 6);
+    const lats = rota.caminho.map((p) => p[0]);
+    const lngs = rota.caminho.map((p) => p[1]);
+    m.fitBounds(
+      [
+        [Math.min(...lngs), Math.min(...lats)],
+        [Math.max(...lngs), Math.max(...lats)],
+      ],
+      { padding: { top, bottom, left: lados, right: lados }, maxZoom: 16, duration: 800 },
+    );
+    return () => {
+      for (const marca of marcas) marca.remove();
+    };
   }, [rota, pronto]);
 
   useEffect(() => {

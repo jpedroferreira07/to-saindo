@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { calcularRota, type Lugar, type Rota } from "@/lib/api";
 import type { Evento } from "@/lib/eventos";
 import { horaDoRio } from "@/lib/eventos";
 import type { LatLng } from "@/lib/geo";
+import type { ModoRota } from "@/lib/roteamento";
 import { Icone } from "../icones";
 import { Busca } from "./Busca";
 import { IconeDoTipo, Selo } from "./Cartao";
@@ -18,43 +19,85 @@ interface Props {
   onFechar: () => void;
 }
 
-/** Como chegar: origem e destino, rota no mapa, tempo sem trânsito e as ocorrências a até ~500 m do caminho. */
+const MEIOS: ReadonlyArray<{ id: ModoRota; rotulo: string }> = [
+  { id: "carro", rotulo: "Carro" },
+  { id: "moto", rotulo: "Moto" },
+  { id: "bike", rotulo: "Bike" },
+  { id: "a_pe", rotulo: "A pé" },
+];
+const POR_EXTENSO: Record<ModoRota, string> = { carro: "De carro", moto: "De moto", bike: "De bike", a_pe: "A pé" };
+
+interface Ponto {
+  nome: string;
+  p: LatLng;
+}
+
+function duracao(s: number): string {
+  const min = Math.max(1, Math.round(s / 60));
+  if (min < 60) return `${min} min`;
+  return `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")}`;
+}
+
+/** Como chegar: origem, destino e meio; rota pelas ruas no mapa, tempo sem trânsito e as ocorrências a até ~500 m do caminho. */
 export function ComoChegar({ eventos, rota, onRota, pegarLocalizacao, onAbrir, onFechar }: Props) {
-  const [origem, setOrigem] = useState<LatLng | null>(null);
-  const [destino, setDestino] = useState<LatLng | null>(null);
+  const [origem, setOrigem] = useState<Ponto | null>(null);
+  const [destino, setDestino] = useState<Ponto | null>(null);
+  const [modo, setModo] = useState<ModoRota>("carro");
   const [calculando, setCalculando] = useState(false);
   const [erro, setErro] = useState("");
+  // Troca a chave dos campos para eles mostrarem o texto novo depois de inverter origem e destino.
+  const [versao, setVersao] = useState(0);
+  const pedido = useRef(0);
 
-  async function tracar(o: LatLng | null, d: LatLng | null) {
+  async function tracar(o: Ponto | null, d: Ponto | null, m: ModoRota) {
     if (!o || !d) return;
+    if (Math.abs(o.p[0] - d.p[0]) < 1e-5 && Math.abs(o.p[1] - d.p[1]) < 1e-5) {
+      setErro("Origem e destino são o mesmo lugar.");
+      onRota(null);
+      return;
+    }
+    const seq = ++pedido.current;
     setCalculando(true);
     setErro("");
-    try {
-      const r = await calcularRota(o, d, eventos);
-      onRota(r.dados);
-    } catch {
-      setErro("Não deu para traçar a rota agora. Tente de novo.");
-    } finally {
-      setCalculando(false);
+    const r = await calcularRota(o.p, d.p, eventos, new Date(), m);
+    if (seq !== pedido.current) return; // chegou uma resposta mais nova
+    setCalculando(false);
+    if (r.dados.aproximada) {
+      // Nunca desenhamos linha reta: ela atravessa prédios, morros e a baía.
+      onRota(null);
+      setErro("O serviço de rotas não respondeu. Confira a internet e tente de novo.");
+      return;
     }
+    onRota(r.dados);
   }
 
   function escolherOrigem(l: Lugar) {
-    const p: LatLng = [l.lat, l.lng];
-    setOrigem(p);
-    void tracar(p, destino);
+    const o = { nome: l.nome, p: [l.lat, l.lng] as const };
+    setOrigem(o);
+    void tracar(o, destino, modo);
   }
   function escolherDestino(l: Lugar) {
-    const p: LatLng = [l.lat, l.lng];
-    setDestino(p);
-    void tracar(origem, p);
+    const d = { nome: l.nome, p: [l.lat, l.lng] as const };
+    setDestino(d);
+    void tracar(origem, d, modo);
   }
   async function minhaLocalizacao() {
     const p = await pegarLocalizacao();
     if (p) {
-      setOrigem(p);
-      void tracar(p, destino);
+      const o = { nome: "Minha localização", p };
+      setOrigem(o);
+      void tracar(o, destino, modo);
     }
+  }
+  function inverter() {
+    setOrigem(destino);
+    setDestino(origem);
+    setVersao((v) => v + 1);
+    void tracar(destino, origem, modo);
+  }
+  function escolherModo(m: ModoRota) {
+    setModo(m);
+    void tracar(origem, destino, m);
   }
 
   return (
@@ -69,6 +112,7 @@ export function ComoChegar({ eventos, rota, onRota, pegarLocalizacao, onAbrir, o
           className="cel-botao-icone"
           aria-label="Fechar"
           onClick={() => {
+            pedido.current++;
             onRota(null);
             onFechar();
           }}
@@ -77,28 +121,50 @@ export function ComoChegar({ eventos, rota, onRota, pegarLocalizacao, onAbrir, o
         </button>
       </div>
       <div className="cel-campos-rota">
-        <Busca rotulo="Origem" placeholder="De onde você sai?" onEscolher={escolherOrigem} atalho={{ rotulo: "Minha localização", acao: minhaLocalizacao }} />
-        <Busca rotulo="Destino" placeholder="Para onde você vai?" onEscolher={escolherDestino} />
+        <div className="cel-campos-rota__campos">
+          <Busca
+            key={`o-${versao}`}
+            rotulo="Origem"
+            placeholder="De onde você sai?"
+            valorInicial={origem?.nome ?? ""}
+            onEscolher={escolherOrigem}
+            atalho={{ rotulo: "Minha localização", acao: minhaLocalizacao }}
+          />
+          <Busca key={`d-${versao}`} rotulo="Destino" placeholder="Para onde você vai?" valorInicial={destino?.nome ?? ""} onEscolher={escolherDestino} />
+        </div>
+        <button type="button" className="cel-botao-icone cel-inverter" onClick={inverter} disabled={!origem && !destino} aria-label="Inverter origem e destino">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M7 4v16M3 8l4-4 4 4M17 20V4M21 16l-4 4-4-4" />
+          </svg>
+        </button>
+      </div>
+      <div className="cel-meios" role="radiogroup" aria-label="Meio de transporte">
+        {MEIOS.map((m) => (
+          <button key={m.id} type="button" role="radio" aria-checked={modo === m.id} className="cel-meio" onClick={() => escolherModo(m.id)}>
+            {m.rotulo}
+          </button>
+        ))}
       </div>
       {calculando && (
         <p className="cel-apoio" role="status">
-          Traçando a rota…
+          Traçando a rota pelas ruas…
         </p>
       )}
-      {erro && (
+      {erro && !calculando && (
         <p className="cel-aviso" role="alert">
           {erro}
         </p>
       )}
+      {!rota && !calculando && !erro && <p className="cel-apoio">Escolha a origem e o destino na lista de sugestões.</p>}
       {rota && !calculando && (
         <>
           <div className="cel-resumo-rota" role="status">
             <p>
-              <strong className="cel-numero">{Math.max(1, Math.round(rota.duracaoS / 60))} min</strong>
+              <strong className="cel-numero">{duracao(rota.duracaoS)}</strong>
               <span className="cel-apoio"> · {(rota.distanciaM / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} km</span>
             </p>
             <p className="cel-apoio">
-              De carro · tempo sem trânsito em tempo real{rota.aproximada ? " · rota aproximada (servidor de rotas fora do ar)" : ""}
+              {POR_EXTENSO[rota.modo]} · {rota.modo === "carro" || rota.modo === "moto" ? "tempo sem contar o trânsito agora" : "tempo estimado"}
             </p>
           </div>
           <h3 className="cel-subtitulo">

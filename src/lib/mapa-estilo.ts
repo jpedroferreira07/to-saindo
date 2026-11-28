@@ -42,6 +42,8 @@ export function aplicarEstiloDoMapa(map: MapLibreMap) {
         // contornos de parque e uso do solo (verdes no estilo original) ficam neutros; fronteiras discretas
         else if (fonte === "park" || fonte === "landcover" || fonte === "landuse") map.setPaintProperty(id, "line-color", c.parque);
         else if (fonte === "boundary") map.setPaintProperty(id, "line-color", c.rotulo);
+        // pistas do aeroporto (Santos Dumont, Galeão) vinham pretas, parecendo um defeito no mapa
+        else if (fonte === "aeroway") map.setPaintProperty(id, "line-color", c.rua);
       } else if (layer.type === "symbol") {
         if (fonte === "poi") {
           // sem ícones de comércio: os balões são os únicos ícones no mapa
