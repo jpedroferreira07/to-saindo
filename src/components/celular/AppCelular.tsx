@@ -15,6 +15,7 @@ import { Busca } from "./Busca";
 import { Cartao } from "./Cartao";
 import { ComoChegar } from "./ComoChegar";
 import { Detalhe } from "./Detalhe";
+import { Instalar } from "./Instalar";
 import { Logotipo } from "./Logotipo";
 import type { MapaCelularHandle, Voo } from "./MapaCelular";
 import { Reportar } from "./Reportar";
@@ -319,6 +320,7 @@ export function AppCelular() {
           })}
         </fieldset>
         <div className="cel-lista" ref={lista}>
+          <Instalar />
           {novos > 0 && (
             <button type="button" className="cel-novos" onClick={mostrarNovos}>
               ↑ {novos} {novos === 1 ? "novo alerta" : "novos alertas"}

@@ -10,6 +10,8 @@ const cabecalhos = [
 ];
 
 const config: NextConfig = {
+  // Teste no celular pelo túnel da Cloudflare (cloudflared tunnel --url http://localhost:3000). Só vale no npm run dev.
+  allowedDevOrigins: ["*.trycloudflare.com"],
   reactStrictMode: true,
   poweredByHeader: false,
   async headers() {

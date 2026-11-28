@@ -47,6 +47,8 @@ export function ComoChegar({ eventos, rota, onRota, pegarLocalizacao, onAbrir, o
   const [erro, setErro] = useState("");
   // Troca a chave dos campos para eles mostrarem o texto novo depois de inverter origem e destino.
   const [versao, setVersao] = useState(0);
+  // Com a rota pronta a folha recolhe para um resumo e o mapa fica livre para mostrar o trajeto.
+  const [recolhida, setRecolhida] = useState(false);
   const pedido = useRef(0);
 
   async function tracar(o: Ponto | null, d: Ponto | null, m: ModoRota) {
@@ -69,6 +71,7 @@ export function ComoChegar({ eventos, rota, onRota, pegarLocalizacao, onAbrir, o
       return;
     }
     onRota(r.dados);
+    setRecolhida(true);
   }
 
   function escolherOrigem(l: Lugar) {
@@ -100,23 +103,59 @@ export function ComoChegar({ eventos, rota, onRota, pegarLocalizacao, onAbrir, o
     void tracar(origem, destino, m);
   }
 
+  function fechar() {
+    pedido.current++;
+    onRota(null);
+    onFechar();
+  }
+
+  const n = rota?.ocorrencias.length ?? 0;
+
+  if (rota && recolhida && !calculando) {
+    return (
+      <div className="cel-folha cel-folha--rota cel-folha--recolhida" role="dialog" aria-modal="false" aria-labelledby="rota-titulo">
+        <button type="button" className="cel-folha__alca cel-folha__alca--botao" aria-label="Mostrar detalhes da rota" onClick={() => setRecolhida(false)} />
+        <div className="cel-folha__cabecalho">
+          <div className="cel-rota-resumo">
+            <h2 id="rota-titulo" className="so-leitor">
+              Como chegar
+            </h2>
+            <p>
+              <strong className="cel-numero">{duracao(rota.duracaoS)}</strong>
+              <span className="cel-apoio"> · {(rota.distanciaM / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} km · {POR_EXTENSO[rota.modo]}</span>
+            </p>
+            <p className="cel-apoio cel-rota-resumo__trajeto">
+              {origem?.nome ?? "Origem"} → {destino?.nome ?? "Destino"}
+            </p>
+          </div>
+          <button type="button" className="cel-botao-icone" aria-label="Fechar" onClick={fechar}>
+            <Icone id="fechar" />
+          </button>
+        </div>
+        <div className="cel-rota-acoes">
+          <button type="button" className="cel-pilula" onClick={() => setRecolhida(false)}>
+            {n === 0 ? "Nada no caminho" : `${n} ${n === 1 ? "ocorrência" : "ocorrências"} no caminho`}
+          </button>
+          <button type="button" className="cel-pilula" onClick={() => setRecolhida(false)}>
+            Alterar
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="cel-folha cel-folha--rota" role="dialog" aria-modal="false" aria-labelledby="rota-titulo">
-      <div className="cel-folha__alca" aria-hidden="true" />
+      {rota ? (
+        <button type="button" className="cel-folha__alca cel-folha__alca--botao" aria-label="Recolher e ver o mapa" onClick={() => setRecolhida(true)} />
+      ) : (
+        <div className="cel-folha__alca" aria-hidden="true" />
+      )}
       <div className="cel-folha__cabecalho">
         <h2 id="rota-titulo" className="cel-titulo">
           Como chegar
         </h2>
-        <button
-          type="button"
-          className="cel-botao-icone"
-          aria-label="Fechar"
-          onClick={() => {
-            pedido.current++;
-            onRota(null);
-            onFechar();
-          }}
-        >
+        <button type="button" className="cel-botao-icone" aria-label="Fechar" onClick={fechar}>
           <Icone id="fechar" />
         </button>
       </div>
@@ -168,9 +207,12 @@ export function ComoChegar({ eventos, rota, onRota, pegarLocalizacao, onAbrir, o
             </p>
           </div>
           <h3 className="cel-subtitulo">
-            No caminho: {rota.ocorrencias.length} {rota.ocorrencias.length === 1 ? "ocorrência" : "ocorrências"}
+            No caminho: {n} {n === 1 ? "ocorrência" : "ocorrências"}
           </h3>
-          {rota.ocorrencias.length === 0 ? (
+          <button type="button" className="cel-link cel-ver-mapa" onClick={() => setRecolhida(true)}>
+            Ver o trajeto no mapa
+          </button>
+          {n === 0 ? (
             <p className="cel-apoio">Nada registrado a até 500 m do caminho agora.</p>
           ) : (
             <ul className="cel-lista-rota">

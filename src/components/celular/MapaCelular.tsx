@@ -278,25 +278,48 @@ export function MapaCelular({ eventos, selecionadoId, onSelecionar, voo, rota, u
       new maplibregl.Marker({ element: fim, anchor: "bottom" }).setLngLat([ultimo[1], ultimo[0]]).addTo(m),
     ];
 
-    // Enquadra a rota na parte do mapa que sobra acima da folha "Como chegar" (a altura dela muda com a tela).
-    const tela = m.getContainer().getBoundingClientRect();
-    const folha = document.querySelector(".cel-folha--rota")?.getBoundingClientRect();
-    const cobertoEmbaixo = folha ? Math.max(0, tela.bottom - folha.top) : 0;
-    const margem = 36;
-    const espacoLivre = tela.height - cobertoEmbaixo;
-    const bottom = espacoLivre > 160 ? cobertoEmbaixo + margem : Math.max(margem, tela.height * 0.45);
-    const top = Math.min(margem + 24, Math.max(12, (tela.height - bottom) / 4));
-    const lados = Math.min(margem, tela.width / 6);
+    // Enquadra a rota na parte do mapa que sobra acima da folha "Como chegar".
+    // A folha muda de altura (resultado chegando, recolher/abrir, teclado, barra do navegador):
+    // a cada mudança o trajeto é enquadrado de novo, para nunca ficar escondido atrás dela.
     const lats = rota.caminho.map((p) => p[0]);
     const lngs = rota.caminho.map((p) => p[1]);
-    m.fitBounds(
-      [
-        [Math.min(...lngs), Math.min(...lats)],
-        [Math.max(...lngs), Math.max(...lats)],
-      ],
-      { padding: { top, bottom, left: lados, right: lados }, maxZoom: 16, duration: 800 },
-    );
+    const limites: [[number, number], [number, number]] = [
+      [Math.min(...lngs), Math.min(...lats)],
+      [Math.max(...lngs), Math.max(...lats)],
+    ];
+    const enquadrar = (duracao: number) => {
+      const tela = m.getContainer().getBoundingClientRect();
+      if (tela.height === 0) return; // aba do Feed aberta: o mapa está escondido
+      const folha = document.querySelector(".cel-folha--rota")?.getBoundingClientRect();
+      const coberto = folha ? Math.max(0, tela.bottom - folha.top) : 0;
+      const margem = 28;
+      // Nunca deixa menos de 120 px de mapa livre (senão o MapLibre ignora o enquadramento).
+      const bottom = Math.min(coberto + margem, Math.max(margem, tela.height - 120 - margem));
+      const top = margem + 8;
+      const lados = Math.min(margem, tela.width / 8);
+      m.fitBounds(limites, { padding: { top, bottom, left: lados, right: lados }, maxZoom: 16, duration: duracao });
+    };
+    enquadrar(800);
+
+    let quadro = 0;
+    let medidaAntes = "";
+    const observador = new ResizeObserver(() => {
+      const folha = document.querySelector(".cel-folha--rota")?.getBoundingClientRect();
+      const tela = m.getContainer().getBoundingClientRect();
+      const medida = `${Math.round(folha?.height ?? 0)}:${Math.round(tela.width)}x${Math.round(tela.height)}`;
+      if (medida === medidaAntes) return;
+      const primeira = medidaAntes === "";
+      medidaAntes = medida;
+      if (primeira) return; // a primeira leitura é a altura que já foi usada acima
+      cancelAnimationFrame(quadro);
+      quadro = requestAnimationFrame(() => enquadrar(350));
+    });
+    const folhaEl = document.querySelector(".cel-folha--rota");
+    if (folhaEl) observador.observe(folhaEl);
+    observador.observe(m.getContainer());
     return () => {
+      observador.disconnect();
+      cancelAnimationFrame(quadro);
       for (const marca of marcas) marca.remove();
     };
   }, [rota, pronto]);

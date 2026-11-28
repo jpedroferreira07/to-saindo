@@ -572,6 +572,58 @@
   color: var(--cor-texto-apoio);
 }
 
+/* ---------- Convite para instalar (PWA) ---------- */
+.cel-instalar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 4px 0 8px;
+  padding: 12px 8px 12px 12px;
+  border-radius: var(--raio-cartao);
+  background: var(--cor-superficie);
+  border: 1px solid var(--cor-marca);
+}
+.cel-instalar__icone {
+  flex: none;
+  border-radius: 10px;
+}
+.cel-instalar__texto {
+  flex: 1;
+  min-width: 0;
+}
+.cel-instalar__texto strong {
+  font: var(--texto-botao);
+}
+.cel-instalar__texto p {
+  margin: 2px 0 0;
+  font: var(--texto-apoio);
+  color: var(--cor-texto-apoio);
+}
+.cel-instalar__texto svg {
+  vertical-align: -3px;
+  color: var(--cor-marca);
+}
+.cel-instalar__texto b {
+  color: var(--cor-texto);
+  font-weight: 600;
+}
+.cel-instalar__botao {
+  min-height: 40px;
+  padding: 0 16px;
+}
+.cel-instalar__fechar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--cor-texto-apoio);
+  cursor: pointer;
+}
+
 /* ---------- Cartão, tipo e selos ---------- */
 .cel-cartao {
   position: relative;
@@ -757,6 +809,48 @@
   margin: 0 auto 10px;
   border-radius: 2px;
   background: var(--cor-borda);
+}
+/* Alça que abre e recolhe a folha (área de toque de 44 px, traço visível de 36 x 4). */
+.cel-folha__alca--botao {
+  display: block;
+  width: 64px;
+  height: 20px;
+  margin: -6px auto 4px;
+  padding: 0;
+  border: 0;
+  background: linear-gradient(var(--cor-borda), var(--cor-borda)) center / 36px 4px no-repeat;
+  border-radius: 0;
+  cursor: pointer;
+}
+.cel-folha--recolhida {
+  padding-bottom: 12px;
+}
+.cel-folha--recolhida .cel-folha__cabecalho {
+  align-items: flex-start;
+  margin-bottom: 10px;
+}
+.cel-rota-resumo {
+  min-width: 0;
+}
+.cel-rota-resumo p {
+  margin: 0;
+}
+.cel-rota-resumo__trajeto {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cel-rota-acoes {
+  display: flex;
+  gap: 8px;
+}
+.cel-rota-acoes .cel-pilula:first-child {
+  flex: 1;
+  justify-content: center;
+}
+.cel-ver-mapa {
+  display: block;
+  margin: 2px 0 4px;
 }
 .cel-folha__cabecalho {
   display: flex;
