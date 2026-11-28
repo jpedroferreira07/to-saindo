@@ -1,11 +1,12 @@
 "use client";
 
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { calcularRota, type Lugar, type Rota } from "@/lib/api";
 import type { Evento } from "@/lib/eventos";
 import { MODOS, type ModoId } from "@/lib/modos";
 import { BuscaLocal } from "./BuscaLocal";
 import { CartaoOcorrencia } from "./CartaoOcorrencia";
+import { CenaTransporte } from "./CenaTransporte";
 import { Icone } from "./icones";
 
 interface Props {
@@ -15,6 +16,9 @@ interface Props {
   /** Escolher o meio toca o som dele (decisão no App, que guarda o gerente de som). */
   onModo: (modo: ModoId) => void;
   onRota: (rota: Rota | null) => void;
+  /** Ocorrência tocada no mapa (balão): os detalhes aparecem no topo do painel. */
+  selecionado?: Evento | null;
+  onFecharSelecao?: () => void;
   onVerNoMapa: (evento: Evento) => void;
   onUsarLocalizacao: () => Promise<Lugar | null>;
   onFechar: () => void;
@@ -30,7 +34,12 @@ function formatarDuracao(s: number): string {
 }
 
 /** "Como chegar": origem, destino, meio de transporte, rota no mapa e as ocorrências do caminho. */
-export function PainelRota({ eventos, agora, modo, onModo, onRota, onVerNoMapa, onUsarLocalizacao, onFechar }: Props) {
+export function PainelRota({ eventos, agora, modo, onModo, onRota, selecionado, onFecharSelecao, onVerNoMapa, onUsarLocalizacao, onFechar }: Props) {
+  const detalhe = useRef<HTMLDivElement>(null);
+  const idSelecionado = selecionado?.id;
+  useEffect(() => {
+    if (idSelecionado) detalhe.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [idSelecionado]);
   const [origem, setOrigem] = useState<Lugar | null>(null);
   const [destino, setDestino] = useState<Lugar | null>(null);
   const [origemExterna, setOrigemExterna] = useState<Lugar | null>(null);
@@ -90,6 +99,18 @@ export function PainelRota({ eventos, agora, modo, onModo, onRota, onVerNoMapa, 
         </button>
       </div>
 
+      {selecionado && (
+        <div ref={detalhe} className="rota__detalhe" role="region" aria-label="Ocorrência selecionada no mapa">
+          <div className="folha__topo">
+            <h3 className="rota__subtitulo">Selecionada no mapa</h3>
+            <button type="button" className="botao-icone" onClick={onFecharSelecao} aria-label="Fechar os detalhes da ocorrência">
+              <Icone id="fechar" />
+            </button>
+          </div>
+          <CartaoOcorrencia evento={selecionado} agora={agora} titulo="p" />
+        </div>
+      )}
+
       <div className="rota__campos">
         <BuscaLocal rotulo="De onde" placeholder="Ex.: Campo Grande" onEscolher={setOrigem} onLimpar={() => { setOrigem(null); limparRota(); }} valorExterno={origemExterna} />
         <button type="button" className="botao botao--contorno botao--pequeno" onClick={usarMinhaLocalizacao}>
@@ -119,6 +140,8 @@ export function PainelRota({ eventos, agora, modo, onModo, onRota, onVerNoMapa, 
           </button>
         ))}
       </div>
+
+      <CenaTransporte modo={modo} />
 
       <div className="botoes">
         <button type="button" className="botao botao--led" onClick={tracar} disabled={calculando}>
