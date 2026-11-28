@@ -180,6 +180,13 @@ export function AppCelular() {
     </label>
   );
 
+  const botaoReportar = (
+    <button type="button" className="cel-fab" onClick={abrirReporte}>
+      <Icone id="mais" />
+      Reportar
+    </button>
+  );
+
   return (
     <div className="cel" data-aba={aba}>
       <Abertura />
@@ -214,10 +221,11 @@ export function AppCelular() {
         {!escolhendoLocal && folha !== "rota" && (
           <div className="cel-topo">
             <Busca rotulo="Buscar bairro, endereço ou lugar" placeholder="Bairro, endereço ou lugar" onEscolher={escolherLugar} />
-            <div className="cel-linha-botoes">
+            <div className="cel-topo__botoes">
               {seletorBairro}
               <button type="button" className="cel-pilula" onClick={() => setFolha("rota")}>
-                <Icone id="rota" /> Como chegar
+                <Icone id="rota" />
+                <span className="cel-pilula__texto">Como chegar</span>
               </button>
               <button type="button" className="cel-pilula cel-pilula--icone" onClick={minhaLocalizacaoNoMapa} aria-label="Minha localização">
                 <Icone id="local" />
@@ -261,6 +269,7 @@ export function AppCelular() {
 
         {!escolhendoLocal && !folha && (
           <div className="cel-painel-mapa">
+            {botaoReportar}
             {selecionado ? (
               <>
                 <Cartao evento={selecionado} agora={dados.agora} onAbrir={(e) => setDetalheId(e.id)} compacto />
@@ -270,8 +279,15 @@ export function AppCelular() {
               </>
             ) : (
               <p className="cel-resumo" role="status">
-                {dados.carregando && dados.eventos.length === 0 ? "Carregando as ocorrências…" : <><strong className="cel-numero">{filtrados.length}</strong> {resumo.replace(/^\d+ /, "")}</>}
-                {semServidor ? " · avisos de exemplo" : ""}
+                {dados.carregando && dados.eventos.length === 0 ? (
+                  "Carregando as ocorrências…"
+                ) : (
+                  <>
+                    <strong className="cel-numero">{filtrados.length}</strong>
+                    <span className="cel-resumo__texto">{resumo.replace(/^\d+ /, "")}</span>
+                    {semServidor && <span className="cel-selo cel-selo--exemplo">exemplo</span>}
+                  </>
+                )}
               </p>
             )}
           </div>
@@ -354,14 +370,8 @@ export function AppCelular() {
             risco real, ligue 190 (polícia) ou 193 (bombeiros).
           </p>
         </div>
+        {folha !== "reportar" && !detalhe && botaoReportar}
       </section>
-
-      {!escolhendoLocal && !folha && (
-        <button type="button" className="cel-fab" onClick={abrirReporte}>
-          <Icone id="mais" />
-          Reportar
-        </button>
-      )}
 
       <nav className="cel-abas" aria-label="Seções do app">
         <button type="button" className="cel-abas__item" aria-current={aba === "mapa" ? "page" : undefined} onClick={() => setAba("mapa")}>

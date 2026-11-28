@@ -13,12 +13,17 @@
   line-height: 22px;
   -webkit-tap-highlight-color: transparent;
 }
-.cel button,
+/* :where() deixa esta base sem peso: as classes de botão (.cel-fab, .cel-pilula, .cel-tipo-opcao…) definem a própria tipografia.
+   Com ".cel button" a base vencia as classes e todo botão saía em 15 px regular. */
+.cel :where(button, input, select, textarea) {
+  font: inherit;
+  color: inherit;
+}
+/* 16 px nos campos: abaixo disso o Safari do iPhone dá zoom na página ao tocar no campo. */
 .cel input,
 .cel select,
 .cel textarea {
-  font: inherit;
-  color: inherit;
+  font-size: 16px;
 }
 .cel--carregando {
   display: grid;
@@ -185,7 +190,7 @@
 .cel-fab {
   position: absolute;
   right: 16px;
-  bottom: calc(var(--cel-abas) + 16px);
+  bottom: 16px;
   z-index: 25;
   display: inline-flex;
   align-items: center;
@@ -204,8 +209,9 @@
   width: 22px;
   height: 22px;
 }
-.cel[data-aba="mapa"] .cel-fab {
-  bottom: calc(var(--cel-abas) + 84px);
+/* No mapa o botão acompanha o painel de baixo: sobe junto quando o cartão da ocorrência abre. */
+.cel-painel-mapa > .cel-fab {
+  bottom: calc(100% + 12px);
 }
 
 /* ---------- Mapa ---------- */
@@ -229,6 +235,25 @@
   transform: translate(-50%, -100%);
   pointer-events: none;
   filter: drop-shadow(0 4px 8px rgb(0 0 0 / 0.35));
+}
+.cel-rota-inicio {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--cor-fundo);
+  border: 4px solid var(--cor-marca);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
+}
+.cel-rota-fim {
+  line-height: 0;
+  filter: drop-shadow(0 3px 6px rgb(0 0 0 / 0.35));
+}
+/* Créditos do mapa: no alto, logo abaixo da busca (embaixo ficam o painel e as folhas). */
+.cel .maplibregl-ctrl-top-right {
+  top: calc(var(--cel-topo-seguro) + 116px);
+}
+.cel .maplibregl-ctrl-attrib {
+  font-size: 11px;
 }
 .cel-voce {
   width: 18px;
@@ -264,8 +289,19 @@
   min-height: 44px;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  min-width: 0;
   color: var(--cor-texto-apoio);
+}
+.cel-resumo__texto {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cel-resumo .cel-selo {
+  flex: none;
 }
 .cel-barra-alfinete {
   position: absolute;
@@ -331,11 +367,18 @@
   color: var(--cor-texto-apoio);
   flex: none;
 }
+.cel-busca__campo:focus-within {
+  border-color: var(--cor-marca);
+}
 .cel-busca__campo input {
   flex: 1;
   min-width: 0;
+  height: 100%;
   border: 0;
   background: none;
+  outline: none;
+}
+.cel-busca__campo input:focus-visible {
   outline: none;
 }
 .cel-busca__campo input::placeholder {
@@ -386,8 +429,30 @@
   color: var(--cor-texto-apoio);
   font: var(--texto-apoio);
 }
+.cel-topo__botoes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+}
+.cel-seletor {
+  display: block;
+  min-width: 0;
+}
+.cel-topo__botoes .cel-seletor select {
+  width: 100%;
+  padding: 0 28px 0 12px;
+  background-position: right 8px center;
+}
+.cel-topo__botoes .cel-pilula:not(.cel-pilula--icone) {
+  padding: 0 12px;
+}
 .cel-seletor select {
   min-height: 40px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   padding: 0 34px 0 14px;
   border-radius: var(--raio-pilula);
   border: 1px solid var(--cor-borda);
@@ -672,11 +737,13 @@
   z-index: 35;
   animation: cel-sobe var(--dur-entrada) var(--curva-saida);
 }
+/* A folha da rota fica dentro da aba (que já termina acima das abas): bottom 0, senão sobra uma faixa vazia. */
 .cel-folha--rota {
-  max-height: 62%;
-  bottom: var(--cel-abas);
-  padding-bottom: 20px;
+  max-height: min(54%, 500px);
+  bottom: 0;
+  padding-bottom: 16px;
   border-radius: var(--raio-painel) var(--raio-painel) 0 0;
+  overscroll-behavior: contain;
 }
 @keyframes cel-sobe {
   from {
@@ -808,12 +875,61 @@
 }
 .cel-campos-rota {
   display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.cel-campos-rota__campos {
+  flex: 1;
+  min-width: 0;
+  display: flex;
   flex-direction: column;
   gap: 8px;
-  margin-bottom: 14px;
 }
 .cel-campos-rota .cel-busca__campo {
   box-shadow: none;
+}
+/* Dentro da folha a lista de sugestões entra no fluxo: com position absolute ela era cortada pela rolagem da folha. */
+.cel-campos-rota .cel-busca__lista {
+  position: static;
+  margin-top: 6px;
+  box-shadow: none;
+}
+/* Fica entre os dois campos (48 px + 8 px de espaço), mesmo com a lista de sugestões aberta. */
+.cel-inverter {
+  margin-top: 30px;
+}
+.cel-inverter svg {
+  width: 20px;
+  height: 20px;
+}
+.cel-inverter:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.cel-meios {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  margin-bottom: 14px;
+  padding: 4px;
+  border-radius: var(--raio-pilula);
+  background: var(--cor-superficie);
+  border: 1px solid var(--cor-borda);
+}
+.cel-meio {
+  min-height: 36px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--raio-pilula);
+  background: none;
+  color: var(--cor-texto-apoio);
+  font: var(--texto-botao);
+  cursor: pointer;
+}
+.cel-meio[aria-checked="true"] {
+  background: var(--cor-marca);
+  color: var(--cor-sobre-marca);
 }
 .cel-resumo-rota {
   margin-bottom: 14px;
@@ -1097,8 +1213,54 @@
   }
 }
 
-/* Telas largas: o app continua no formato de celular, centralizado. */
-@media (min-width: 560px) {
+/* Celulares estreitos (iPhone SE, Androids pequenos). */
+@media (max-width: 359px) {
+  .cel-topo {
+    left: 12px;
+    right: 12px;
+  }
+  .cel-pilula__texto {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .cel-topo__botoes .cel-pilula {
+    width: 40px;
+    padding: 0;
+    justify-content: center;
+  }
+  .cel-tipo-opcao {
+    font-size: 10.5px;
+  }
+  .cel-numero {
+    font-size: 20px;
+  }
+}
+
+/* Celular deitado ou tela baixa: as folhas podem crescer, o topo fica mais enxuto. */
+@media (max-height: 560px) {
+  .cel-folha--rota {
+    max-height: 78%;
+  }
+  .cel-topo,
+  .cel-painel-mapa {
+    max-width: 520px;
+  }
+  .cel-folha {
+    max-width: 560px;
+    margin: 0 auto;
+  }
+  .cel-detalhe__topo {
+    height: calc(96px + var(--cel-topo-seguro));
+  }
+}
+
+/* Telas largas e altas (tablet, computador): o app continua no formato de celular, centralizado.
+   Celular deitado (largo mas baixo) usa a tela toda, senão o mapa vira uma tira. */
+@media (min-width: 560px) and (min-height: 600px) {
   .cel {
     left: 50%;
     right: auto;
