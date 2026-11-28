@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { CHAVE_TEMA } from "./tema-script";
 
 /** Tema do app. Segue o sistema até a pessoa escolher; a escolha fica guardada e vale em todas as telas (inclusive o celular da landing). */
@@ -25,8 +25,19 @@ function doSistema(): Tema {
   return window.matchMedia("(prefers-color-scheme: light)").matches ? "claro" : "escuro";
 }
 
+const COR_BARRA: Record<Tema, string> = { escuro: "#0e1116", claro: "#f6f5f2" };
+
+/** A cor da barra do navegador acompanha o tema escolhido (o <meta> do layout só conhece o tema do sistema). */
+function sincronizarBarra(tema: Tema) {
+  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => {
+    m.removeAttribute("media");
+    m.setAttribute("content", COR_BARRA[tema]);
+  });
+}
+
 function aplicar(tema: Tema) {
   document.documentElement.dataset.tema = tema;
+  sincronizarBarra(tema);
   window.dispatchEvent(new Event(EVENTO_TEMA));
 }
 
@@ -58,6 +69,8 @@ function lerAplicado(): Tema {
 /** Tema atual e a função que troca entre claro e escuro (e guarda a escolha). */
 export function useTema(): readonly [Tema, () => void] {
   const tema = useSyncExternalStore(assinar, lerAplicado, () => "escuro" as Tema);
+  // Na abertura: se a escolha guardada difere do sistema, a barra já nasce na cor certa.
+  useEffect(() => sincronizarBarra(tema), [tema]);
   const alternar = useCallback(() => {
     const novo: Tema = lerAplicado() === "claro" ? "escuro" : "claro";
     try {

@@ -82,11 +82,13 @@ export function AparelhoDemo() {
         const [{ gsap }, { ScrollTrigger }] = await Promise.all([import("gsap"), import("gsap/ScrollTrigger")]);
         if (!vivo) return;
         gsap.registerPlugin(ScrollTrigger);
+        // Quem rola é a abertura (.boasvindas, overflow-y: auto), não a janela: sem o scroller certo o gatilho nunca andava.
+        const scroller = el.closest<HTMLElement>(".boasvindas") ?? undefined;
         const ctx = gsap.context(() => {
           gsap.fromTo(
             el,
             { rotateY: -14, rotateX: 5, y: 40, transformPerspective: 1000 },
-            { rotateY: 0, rotateX: 0, y: 0, ease: "none", scrollTrigger: { trigger: el, start: "top 90%", end: "top 35%", scrub: 0.6 } },
+            { rotateY: 0, rotateX: 0, y: 0, ease: "none", scrollTrigger: { trigger: el, scroller, start: "top 90%", end: "top 35%", scrub: 0.6 } },
           );
         }, el);
         limpar = () => ctx.revert();
@@ -100,6 +102,15 @@ export function AparelhoDemo() {
       limpar();
     };
   }, []);
+
+  /** Setas, Home e End trocam de aba, como no padrão de abas do app. */
+  function teclasDasAbas(e: React.KeyboardEvent<HTMLButtonElement>) {
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+    e.preventDefault();
+    const proxima: Visao = e.key === "ArrowLeft" || e.key === "Home" ? "demo" : "meu";
+    setVisao(proxima);
+    document.getElementById(`ap-aba-${proxima}`)?.focus();
+  }
 
   function reiniciar() {
     setCarregado(false);
@@ -117,15 +128,16 @@ export function AparelhoDemo() {
         </h2>
         <p className="bv-secao__apoio">Sem baixar nada. Mexa no mapa, trace uma rota e reporte um aviso: é o mesmo app que vai para o seu aparelho.</p>
 
-        <div className="ap__abas" role="group" aria-label="Onde testar">
-          <button type="button" className="ap__aba" aria-pressed={visao === "demo"} onClick={() => setVisao("demo")}>
+        <div className="ap__abas" role="tablist" aria-label="Onde testar">
+          <button type="button" role="tab" id="ap-aba-demo" aria-controls="ap-painel" className="ap__aba" aria-selected={visao === "demo"} tabIndex={visao === "demo" ? 0 : -1} onClick={() => setVisao("demo")} onKeyDown={teclasDasAbas}>
             Aparelho demo
           </button>
-          <button type="button" className="ap__aba" aria-pressed={visao === "meu"} onClick={() => setVisao("meu")}>
+          <button type="button" role="tab" id="ap-aba-meu" aria-controls="ap-painel" className="ap__aba" aria-selected={visao === "meu"} tabIndex={visao === "meu" ? 0 : -1} onClick={() => setVisao("meu")} onKeyDown={teclasDasAbas}>
             No seu celular
           </button>
         </div>
 
+        <div id="ap-painel" role="tabpanel" aria-labelledby={`ap-aba-${visao}`}>
         {visao === "demo" ? (
           <>
             <ol className="ap__passos">
@@ -179,6 +191,7 @@ export function AparelhoDemo() {
             </div>
           </div>
         )}
+        </div>
       </div>
 
       <div className="ap__palco" ref={caixa}>

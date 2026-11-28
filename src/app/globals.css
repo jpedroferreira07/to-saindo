@@ -1571,7 +1571,7 @@ textarea {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: 38px;
+  min-height: 44px;
   padding: 4px 16px;
   background: transparent;
   border: 0;
@@ -1620,7 +1620,7 @@ textarea {
   min-height: 48px;
   padding: 10px 20px;
   font-weight: 700;
-  color: #fff;
+  color: var(--cor-texto);
   background: var(--fundo-3);
   border: 1px solid var(--linha-neutra);
   border-radius: 14px;
@@ -1688,7 +1688,8 @@ textarea {
 .link-botao {
   background: none;
   border: 0;
-  padding: 0;
+  padding: 10px 0;
+  min-height: 44px;
   color: var(--led);
   text-decoration: underline;
   cursor: pointer;
@@ -2701,5 +2702,18 @@ textarea {
     background:
       linear-gradient(to bottom, color-mix(in srgb, var(--cor-fundo) 82%, transparent), color-mix(in srgb, var(--cor-fundo) 94%, transparent) 70%),
       url("/fundos/rio-noite-v3-m.webp") center top / cover no-repeat;
+  }
+}
+
+/* Celulares estreitos (320 a 375px): o cabeçalho não pode espremer os botões abaixo de 44px. */
+@media (max-width: 480px) {
+  .cab,
+  .bv-nav__miolo {
+    gap: 8px;
+  }
+  .cab .botao-icone,
+  .bv-nav .botao-icone {
+    flex: none;
+    min-width: 44px;
   }
 }

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Doto, Sora } from "next/font/google";
 import "./globals.css";
+import { SITE } from "@/lib/site";
 import { SCRIPT_TEMA_INICIAL } from "@/lib/tema-script";
 
 // Doto: letreiro de LED (marca e trajeto). Sora: títulos, textos e botões.
@@ -10,11 +11,6 @@ const sora = Sora({ subsets: ["latin", "latin-ext"], weight: ["400", "600", "800
 const TITULO = "Tô saindo: o que está acontecendo no Rio agora, no mapa e no feed";
 const DESCRICAO =
   "Mapa colaborativo do Rio de Janeiro: trânsito, chuva, tiroteio, assalto, árvore caída, luz queimada e mais, com rota de A até B e reportes conferidos por um agente de IA. Toda ocorrência vem com fonte, horário e confiança.";
-
-/** Endereço público do site, para os links de compartilhamento (imagem do Open Graph) saírem certos. Defina NEXT_PUBLIC_SITE_URL no deploy. */
-const SITE =
-  process.env.NEXT_PUBLIC_SITE_URL ??
-  (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000");
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),

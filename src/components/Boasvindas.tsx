@@ -725,7 +725,7 @@ export function Boasvindas({ bairro, onBairro, onEntrar, onBairroRapido, eventos
                             ? `Você está perto de ${meuBairro}. Mostramos o que está a até ${RAIO_PARA_VOCE_KM} km e o mapa acompanha onde você está.`
                             : "Ative a localização e veja só o que está acontecendo perto de onde você está. Ela fica no seu aparelho e não é enviada a ninguém."}
                 </p>
-                <button type="button" className={ligada ? "botao botao--escuro" : "botao botao--led"} aria-pressed={ligada} onClick={ligada ? localizacao.desligar : localizacao.ligar}>
+                <button type="button" className={ligada ? "botao botao--escuro" : "botao botao--led"} onClick={ligada ? localizacao.desligar : localizacao.ligar}>
                   <Icone id="local" />
                   {ligada ? "Parar de usar minha localização" : "Usar minha localização"}
                 </button>

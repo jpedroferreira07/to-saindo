@@ -135,6 +135,8 @@ export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, 
   const aoSelecionar = useRef(onSelecionar);
   const aoErro = useRef(onErro);
   const cores = useRef<CoresDoMapa | null>(null);
+  // Câmera do mapa anterior: trocar o tema refaz o mapa, e a pessoa não pode perder o lugar, o zoom e a inclinação.
+  const vista = useRef<{ center: [number, number]; zoom: number; pitch: number; bearing: number } | null>(null);
   const em3d = useRef(vista3d);
   const escolhendo = useRef(escolhendoLocal);
   const rumoDaRota = useRef(0);
@@ -161,12 +163,12 @@ export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, 
     const m = new maplibregl.Map({
       container: caixa.current,
       style: ESTILO,
-      center: [RIO_CENTRO[1], RIO_CENTRO[0]],
-      zoom: 11.2,
+      center: vista.current?.center ?? [RIO_CENTRO[1], RIO_CENTRO[0]],
+      zoom: vista.current?.zoom ?? 11.2,
       minZoom: 9.5,
       maxZoom: 18,
-      pitch: em3d.current ? PITCH_3D : 0,
-      bearing: em3d.current ? BEARING_3D : 0,
+      pitch: vista.current?.pitch ?? (em3d.current ? PITCH_3D : 0),
+      bearing: vista.current?.bearing ?? (em3d.current ? BEARING_3D : 0),
       maxBounds: RIO_BOUNDS as unknown as LngLatBoundsLike,
       attributionControl: { compact: true },
       // Telas de alta densidade desenham 4x mais pontos; limitar em 1,5 mantém o mapa nítido e bem mais fluido.
@@ -281,6 +283,8 @@ export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, 
 
     return () => {
       vivo = false;
+      const centro = m.getCenter();
+      vista.current = { center: [centro.lng, centro.lat], zoom: m.getZoom(), pitch: m.getPitch(), bearing: m.getBearing() };
       setPronto(false);
       m.remove();
       mapa.current = null;

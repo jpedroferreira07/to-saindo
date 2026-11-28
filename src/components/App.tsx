@@ -435,7 +435,7 @@ export function App() {
         <button type="button" className="botao-icone" onClick={alternarTema} aria-label={tema === "claro" ? "Mudar para o tema escuro" : "Mudar para o tema claro"}>
           <Icone id={tema === "claro" ? "lua" : "sol"} />
         </button>
-        <button type="button" className="botao-icone" aria-pressed={!mudo} onClick={alternarSom} aria-label={mudo ? "Ligar os sons dos meios de transporte" : "Desligar os sons dos meios de transporte"}>
+        <button type="button" className="botao-icone" aria-pressed={!mudo} onClick={alternarSom} aria-label="Sons dos meios de transporte">
           <Icone id={mudo ? "som-off" : "som"} />
         </button>
       </header>
