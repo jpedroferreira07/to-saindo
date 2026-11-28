@@ -340,3 +340,16 @@ Perfil e rotas são lidos e gravados direto pelo app com o cliente do Supabase l
 
 ### 14.8 Demo (acrescentar ao roteiro da seção 12)
 Criar a conta no celular do jurado → onboarding em conversa (nome, CEP, complemento) → rota Casa → Trabalho chegando às 8h → forçar a execução do worker → **o celular vibra** com "Saia às 7h05 pela Linha Amarela, porque..." → abrir e ver o cartão com as ocorrências consideradas no mapa.
+
+### 14.9 PiAgent: o que foi verificado na documentação (28/11, 12h50)
+O "PiAgent" é o **pi** (pi-mono, agente de código com SDK em TypeScript). Fontes: [SDK](https://unpkg.com/@earendil-works/pi-coding-agent@0.83.0/docs/sdk.md) e busca no [README](https://unpkg.com/@earendil-works/pi-coding-agent@0.83.0/README.md).
+- **Pacote:** `@earendil-works/pi-coding-agent` (antes `@mariozechner/pi-coding-agent`; cuidado com tutoriais antigos). O SDK já vem no pacote principal.
+- **Login com a assinatura:** no CLI do pi, `/login` e escolher Anthropic (Claude Pro/Max). As credenciais ficam em `~/.pi/agent/auth.json`, e o SDK as lê pelo `ModelRuntime.create()`. A página do SDK **não descreve o fluxo de login**: o login é feito uma vez no CLI e o SDK reaproveita o arquivo (a confirmar no teste abaixo).
+- **Exemplo mínimo:** `const modelRuntime = await ModelRuntime.create(); const { session } = await createAgentSession({ sessionManager: SessionManager.inMemory(), modelRuntime });` e depois `await session.prompt("...")`.
+- **Ferramentas nossas:** `defineTool({ name, label, description, parameters: Type.Object({...}), execute })` (pacote `typebox`), passadas em `customTools`.
+- **Segurança:** o pi vem com `read`, `bash`, `edit` e `write`. No worker, desligar com `noTools: "builtin"`: o agente só pode chamar as nossas ferramentas, nunca rodar comando na máquina.
+- **Resposta em texto:** `prompt()` não devolve o texto; ele vem por `session.subscribe` (`text_delta`) ou pelo evento `agent_end` (`event.messages`). A saída final é validada com zod.
+- **Não consta na documentação:** versão mínima do Node e o fluxo de login OAuth.
+- **Risco ainda não confirmado:** uma issue do pi relata que a assinatura Claude Pro deixou de valer em apps de terceiros e passou a cobrar "extra usage". Não consegui ler a issue. **Por isso o teste de 5 minutos abaixo vem antes de escrever o worker.**
+
+**Teste de 5 minutos (quem vai rodar o worker):** instalar o pacote, rodar `pi`, fazer `/login` com Anthropic e pedir "responda apenas OK". Se responder sem erro de cobrança, seguimos com o worker; se pedir "extra usage" ou recusar, o agente usa a chave da Claude API (já prevista) e o plano B por regra continua valendo.
