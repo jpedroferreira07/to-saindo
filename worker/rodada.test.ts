@@ -167,6 +167,10 @@ describe("ferramentas do agente", () => {
     const { chamar } = montar();
     await expect(chamar("salvar_recomendacao", { ...salvar, resumo: "Evite a Penha, é um bairro perigoso e há acidente por lá." })).rejects.toThrow(/inválida/);
   });
+  it("recusa resumo que vaza a referência interna da rota", async () => {
+    const { chamar } = montar();
+    await expect(chamar("salvar_recomendacao", { ...salvar, resumo: "Saia às 07h02 pela r2 (Avenida Brasil), 38 min sem trânsito em tempo real." })).rejects.toThrow(/referência interna/);
+  });
   it("referência de rota inexistente dá erro claro", async () => {
     const { chamar } = montar();
     await expect(chamar("ocorrencias_no_caminho", { rota_ref: "r9" })).rejects.toThrow(/não existe/);
