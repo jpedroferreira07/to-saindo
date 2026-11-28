@@ -1,0 +1,42 @@
+# Coleta automática das ocorrências (Alerta Rio, Fogo Cruzado e notícias).
+# Chama a rota /api/coletar do site publicado a cada 10 minutos. O plano grátis da Vercel não agenda tarefas nesse ritmo.
+#
+# Configuração (uma vez só), no GitHub: Settings > Secrets and variables > Actions
+#   - Secret   COLETAR_SEGREDO  o mesmo texto da variável COLETAR_SEGREDO da Vercel (24 ou mais caracteres)
+#   - Variable SITE_URL         opcional; sem ela usa https://to-saindo.vercel.app
+#
+# Para rodar na hora: aba Actions > Coletar ocorrências > Run workflow.
+
+name: Coletar ocorrências
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+# A coleta não precisa de nenhuma permissão no repositório.
+permissions: {}
+
+# Nunca duas coletas ao mesmo tempo.
+concurrency:
+  group: coletar
+  cancel-in-progress: false
+
+jobs:
+  coletar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Chamar /api/coletar
+        env:
+          # O segredo entra só como variável de ambiente deste passo: o GitHub o esconde nos logs.
+          SEGREDO: ${{ secrets.COLETAR_SEGREDO }}
+          SITE: ${{ vars.SITE_URL || 'https://to-saindo.vercel.app' }}
+        run: |
+          if [ -z "$SEGREDO" ]; then
+            echo "Falta o secret COLETAR_SEGREDO (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+          curl --fail-with-body --silent --show-error --max-time 90 \
+            -X POST -H "x-segredo: $SEGREDO" "$SITE/api/coletar"
+          echo
