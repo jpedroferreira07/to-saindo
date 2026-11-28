@@ -1,8 +1,8 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import type { Lugar, Rota } from "@/lib/api";
 import { resolverBairroMaisPerto } from "@/lib/api";
 import { apagarDadosLocais } from "@/lib/dispositivo";
@@ -19,6 +19,7 @@ import { Boasvindas } from "./Boasvindas";
 import { PertoDeMim } from "./PertoDeMim";
 import { BuscaLocal } from "./BuscaLocal";
 import { CartaoOcorrencia } from "./CartaoOcorrencia";
+import { Logotipo } from "./celular/Logotipo";
 import { Cortina, type Direcao } from "./Cortina";
 import { Icone } from "./icones";
 import type { MapaHandle, VooPara } from "./MapaRio";
@@ -63,8 +64,16 @@ const ABAS: ReadonlyArray<{ id: Aba; rotulo: string }> = [
   { id: "feed", rotulo: "Feed" },
 ];
 
+/**
+ * Troca só a URL (filtros e aba), sem pedir a página de novo ao servidor. Com `router.replace` a página (dinâmica) suspendia no meio da
+ * cortina: o React escondia o app, o "Carregando o app…" aparecia e a cortina reiniciava, passando duas vezes. O Next já acompanha o
+ * `replaceState` e o `useSearchParams` atualiza normalmente.
+ */
+function trocarUrl(url: string) {
+  window.history.replaceState(null, "", url);
+}
+
 export function App() {
-  const router = useRouter();
   const caminho = usePathname();
   const params = useSearchParams();
   const filtros = useMemo(() => lerFiltros(params), [params]);
@@ -111,9 +120,9 @@ export function App() {
   const mudarFiltros = useCallback(
     (parcial: Partial<Filtros>) => {
       const q = paraQuery({ ...filtros, ...parcial });
-      router.replace(q ? `${caminho}?${q}` : caminho, { scroll: false });
+      trocarUrl(q ? `${caminho}?${q}` : caminho);
     },
-    [filtros, router, caminho],
+    [filtros, caminho],
   );
 
   const voar = useCallback((lat: number, lng: number, zoom?: number, limites?: VooPara["limites"]) => {
@@ -157,10 +166,10 @@ export function App() {
     if (slugDaRegiao === undefined || !dadosProntos) return;
     const atual = lerFiltros(new URLSearchParams(window.location.search));
     const q = paraQuery({ ...atual, bairro: slugDaRegiao });
-    router.replace(q ? `${caminho}?${q}` : caminho, { scroll: false });
+    trocarUrl(q ? `${caminho}?${q}` : caminho);
     const b = bairroPorSlug(slugDaRegiao);
     if (b) voarParaBairroAtual.current(b);
-  }, [slugDaRegiao, dadosProntos, router, caminho]);
+  }, [slugDaRegiao, dadosProntos, caminho]);
   // A posição acompanhada (tempo real) vale mais que a "Minha localização" pedida uma vez.
   const posicaoDaPessoa = local.posicao ?? usuario;
 
@@ -355,6 +364,7 @@ export function App() {
   if (!entrou) {
     return (
       <>
+      <Suspense fallback={null}>
       <div className="app">
         <Boasvindas
           bairro={filtros.bairro}
@@ -382,13 +392,17 @@ export function App() {
         />
       </div>
       {contaEl}
+      </Suspense>
       {cortinaEl}
       </>
     );
   }
 
+  // Os pedaços carregados sob demanda suspendem na primeira vez. O Suspense fica aqui (e não só na página) para que o React não esconda
+  // a cortina junto: escondida e reexibida, a animação dela recomeçava e passava duas vezes.
   return (
     <>
+    <Suspense fallback={null}>
     <div className="app">
       <a className="pular" href="#conteudo">
         Pular para o conteúdo
@@ -406,8 +420,7 @@ export function App() {
             mudarTela(false);
           }}
         >
-          <Icone id="pin" />
-          TÔ SAINDO
+          <Logotipo className="marca-logo" />
         </button>
         <div role="tablist" aria-label="Seções do app" className="abas">
           {ABAS.map((a, i) => (
@@ -621,6 +634,7 @@ export function App() {
         onVerNoMapa={verNoMapa}
       />
     </div>
+    </Suspense>
     {cortinaEl}
     </>
   );

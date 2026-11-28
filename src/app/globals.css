@@ -280,12 +280,6 @@ textarea {
   margin-left: auto;
 }
 .bv-nav .botao-icone {
-  margin-left: auto;
-}
-.bv-nav__links + .botao-icone {
-  margin-left: 0;
-}
-.bv-nav .botao-icone + .botao {
   margin-left: 0;
 }
 .bv-nav__links + .botao {
@@ -1571,6 +1565,15 @@ textarea {
 .marca svg {
   width: 26px;
   height: 26px;
+}
+/* Logotipo do app (o mesmo do celular): símbolo e nome, na cor do texto do tema */
+.marca-logo,
+.marca .marca-logo {
+  display: block;
+  width: auto;
+  height: 30px;
+  aspect-ratio: 283 / 60;
+  color: var(--texto);
 }
 .abas {
   display: flex;

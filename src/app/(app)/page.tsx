@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { App } from "@/components/App";
+import { Logotipo } from "@/components/celular/Logotipo";
 
 /**
  * Renderizada no servidor a cada visita: os filtros e a aba vêm da URL (useSearchParams). Como página estática o HTML saía só com o
@@ -12,7 +13,7 @@ function Esqueleto() {
   return (
     <div className="app">
       <header className="cab">
-        <span className="marca">TÔ SAINDO</span>
+        <Logotipo className="marca-logo" />
       </header>
       <p className="apoio" style={{ padding: 16 }} role="status">
         Carregando o app…

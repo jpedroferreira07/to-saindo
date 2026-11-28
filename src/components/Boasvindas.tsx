@@ -10,6 +10,7 @@ import type { MinhaRegiao } from "@/lib/useMinhaRegiao";
 import type { IconeId } from "@/lib/icones-dados";
 import { categoriaDo, COR_CATEGORIA, ROTULO_CATEGORIA, TIPOS, type Categoria, type Confianca, type EventoTipo } from "@/lib/tipos";
 import { CartaoOcorrencia } from "./CartaoOcorrencia";
+import { Logotipo } from "./celular/Logotipo";
 import { AparelhoDemo } from "./AparelhoDemo";
 import { Icone, IconeConfianca } from "./icones";
 import { Veiculo } from "./Veiculo";
@@ -518,10 +519,7 @@ export function Boasvindas({ bairro, onBairro, onEntrar, onBairroRapido, eventos
 
       <header className="bv-nav">
         <div className="bv-nav__miolo">
-          <span className="marca" aria-label="Tô saindo">
-            <Icone id="pin" />
-            TÔ SAINDO
-          </span>
+          <Logotipo className="marca-logo" />
           <nav aria-label="Seções da página inicial" className="bv-nav__links">
             <a href="#bv-agora">Agora</a>
             <a href="#bv-para-voce">Para você</a>
@@ -529,12 +527,12 @@ export function Boasvindas({ bairro, onBairro, onEntrar, onBairroRapido, eventos
             <a href="#bv-como">Como funciona</a>
             <a href="#bv-celular">Teste no celular</a>
           </nav>
-          <button type="button" className="botao-icone" aria-label="Minha conta e rotas" onClick={onAbrirConta}>
-            <Icone id="conta" />
-          </button>
           <button type="button" className="botao botao--led botao--pequeno" onClick={() => onEntrar("mapa")}>
             <Icone id="mapa" />
             Abrir o mapa
+          </button>
+          <button type="button" className="botao-icone" aria-label="Minha conta e rotas" onClick={onAbrirConta}>
+            <Icone id="conta" />
           </button>
         </div>
       </header>
@@ -901,10 +899,7 @@ export function Boasvindas({ bairro, onBairro, onEntrar, onBairroRapido, eventos
       <footer className="bv-rodape">
         <div className="bv-container bv-rodape__grade">
           <div>
-            <span className="marca" aria-hidden="true">
-              <Icone id="pin" />
-              TÔ SAINDO
-            </span>
+            <Logotipo className="marca-logo" />
             <p>Só a cidade do Rio de Janeiro. Avisos marcados como “exemplo” são fictícios.</p>
           </div>
           <p>
