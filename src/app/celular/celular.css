@@ -676,6 +676,159 @@
   cursor: pointer;
 }
 
+/* ---------- Assistente ---------- */
+.cel-assistente {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
+.cel-assistente__topo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: calc(14px + var(--cel-topo-seguro)) 16px 12px;
+  border-bottom: 1px solid var(--cor-borda);
+}
+.cel-assistente__topo .cel-apoio {
+  margin: 0;
+}
+.cel-assistente__avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--cor-marca);
+  color: var(--cor-sobre-marca);
+}
+.cel-assistente__avatar svg {
+  width: 22px;
+  height: 22px;
+}
+.cel-assistente__conversa {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+}
+.cel-msg {
+  max-width: 86%;
+  padding: 10px 14px;
+  border-radius: 18px;
+}
+.cel-msg--assistente {
+  align-self: flex-start;
+  background: var(--cor-superficie);
+  border: 1px solid var(--cor-borda);
+  border-bottom-left-radius: 6px;
+}
+.cel-msg--pessoa {
+  align-self: flex-end;
+  background: var(--cor-marca);
+  color: var(--cor-sobre-marca);
+  border-bottom-right-radius: 6px;
+}
+.cel-msg__texto {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.cel-msg__eventos {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 10px 0 2px;
+  padding: 0;
+  list-style: none;
+}
+.cel-msg__evento {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 10px 6px 6px;
+  border: 1px solid var(--cor-borda);
+  border-radius: 12px;
+  background: var(--cor-fundo);
+  font: var(--texto-botao);
+  text-align: left;
+  cursor: pointer;
+}
+.cel-msg--pensando {
+  display: flex;
+  gap: 5px;
+  padding: 14px 16px;
+}
+.cel-msg--pensando span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--cor-texto-apoio);
+  animation: cel-pulsa 0.6s ease-in-out infinite alternate;
+}
+.cel-msg--pensando span:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.cel-msg--pensando span:nth-child(3) {
+  animation-delay: 0.4s;
+}
+.cel-sugestoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+.cel-sugestoes .cel-chip {
+  padding: 0 14px;
+}
+.cel-assistente__campo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--cor-borda);
+  background: var(--cor-fundo);
+}
+.cel-assistente__campo input {
+  flex: 1;
+  min-width: 0;
+  height: 46px;
+  padding: 0 16px;
+  border-radius: var(--raio-pilula);
+  border: 1px solid var(--cor-borda);
+  background: var(--cor-superficie);
+  outline: none;
+}
+.cel-assistente__campo input:focus {
+  border-color: var(--cor-marca);
+}
+.cel-assistente__campo input::placeholder {
+  color: var(--cor-texto-apoio);
+}
+.cel-assistente__enviar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--cor-marca);
+  color: var(--cor-sobre-marca);
+  cursor: pointer;
+}
+.cel-assistente__enviar:disabled {
+  background: var(--cor-superficie-2);
+  color: var(--cor-texto-apoio);
+  cursor: default;
+}
+
 /* ---------- Cartão, tipo e selos ---------- */
 .cel-cartao {
   position: relative;

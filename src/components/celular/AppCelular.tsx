@@ -12,6 +12,7 @@ import { descricaoDoLocal, useEnderecoDoPonto } from "@/lib/useEnderecoDoPonto";
 import { useOcorrencias } from "@/lib/useOcorrencias";
 import { Icone } from "../icones";
 import { Abertura } from "./Abertura";
+import { Assistente } from "./Assistente";
 import { Busca } from "./Busca";
 import { Cartao } from "./Cartao";
 import { ComoChegar } from "./ComoChegar";
@@ -31,7 +32,7 @@ const MapaCelular = dynamic(() => import("./MapaCelular").then((m) => m.MapaCelu
   ),
 });
 
-type Aba = "mapa" | "feed";
+type Aba = "mapa" | "feed" | "assistente";
 type Folha = null | "reportar" | "rota";
 /** App de celular do Tô saindo (PWA): Mapa e Feed, Reportar, Como chegar e o detalhe da ocorrência. */
 export function AppCelular() {
@@ -393,6 +394,11 @@ export function AppCelular() {
         {folha !== "reportar" && !detalhe && botaoReportar}
       </section>
 
+      {/* ---------- Assistente ---------- */}
+      <section className="cel-aba" hidden={aba !== "assistente"} aria-label="Assistente">
+        <Assistente eventos={dados.eventos} agora={dados.agora} onAbrir={(e) => setDetalheId(e.id)} />
+      </section>
+
       <nav className="cel-abas" aria-label="Seções do app">
         <button type="button" className="cel-abas__item" aria-current={aba === "mapa" ? "page" : undefined} onClick={() => setAba("mapa")}>
           <Icone id="mapa" />
@@ -401,6 +407,10 @@ export function AppCelular() {
         <button type="button" className="cel-abas__item" aria-current={aba === "feed" ? "page" : undefined} onClick={abrirFeed}>
           <Icone id="feed" />
           Feed
+        </button>
+        <button type="button" className="cel-abas__item" aria-current={aba === "assistente" ? "page" : undefined} onClick={() => setAba("assistente")}>
+          <Icone id="chat" />
+          Assistente
         </button>
       </nav>
 
