@@ -1,5 +1,7 @@
 # Tô saindo: direção visual (decidida em 2026-11-26)
 
+> **Superado em 28/11/2026 por [IDENTIDADE-VISUAL.md](IDENTIDADE-VISUAL.md)** (marca nova, só Sora, magenta como cor de "você"). Mantido só como histórico.
+
 Decisões de design tomadas antes do evento, sem código. O `DESIGN.md` oficial (tokens) é gerado pelo impeccable **no fim do build de sábado**, a partir do site pronto; até lá, este arquivo e `.impeccable/surfaces/src-app-page-tsx.md` são a referência.
 
 ## Telas aprovadas
