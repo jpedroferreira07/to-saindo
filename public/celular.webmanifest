@@ -1,0 +1,19 @@
+{
+  "name": "Tô saindo",
+  "short_name": "Tô saindo",
+  "description": "O que está acontecendo no seu bairro e no seu caminho, com fonte, horário e confiança.",
+  "lang": "pt-BR",
+  "id": "/celular",
+  "start_url": "/celular",
+  "scope": "/celular",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0E1116",
+  "theme_color": "#0E1116",
+  "icons": [
+    { "src": "/icone.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
