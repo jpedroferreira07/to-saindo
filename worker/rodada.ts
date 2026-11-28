@@ -44,7 +44,7 @@ export interface OpcoesRodada {
   /** Demo: ignora dia da semana e janela de 60 min (a deduplicação continua valendo). */
   forcar?: boolean;
   /** Chamado depois de gravar, já com o envio reservado. Falha dele não desfaz a recomendação. */
-  avisar?: (recomendacaoId: string, rota: Rota, rec: Recomendacao) => Promise<void>;
+  avisar?: (recomendacaoId: string, rota: Rota, rec: Recomendacao, versao: 1 | 2) => Promise<void>;
   agente?: typeof gerarComAgente;
   calcular?: typeof calcularRota;
   timeoutAgenteMs?: number;
@@ -168,7 +168,7 @@ async function processarRota(
 
   if (op.avisar && (await op.repo.reservarEnvio(id, agora))) {
     try {
-      await op.avisar(id, rota, rec);
+      await op.avisar(id, rota, rec, versao);
     } catch (erro) {
       log(`rota ${curto(rota.id)}: aviso falhou (${erro instanceof Error ? erro.message : String(erro)}); a recomendação continua no app`);
     }

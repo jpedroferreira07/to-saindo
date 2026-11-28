@@ -32,6 +32,7 @@ import {
 import { clienteNavegador } from "@/lib/supabase-cliente";
 import { BuscaLocal } from "./BuscaLocal";
 import { Icone } from "./icones";
+import { TrajetoDeHoje } from "./TrajetoDeHoje";
 
 interface Props {
   aberto: boolean;
@@ -350,6 +351,8 @@ function MinhaConta({ sessao, perfil, rotas, aoMudarRotas, aoApagarConta }: Minh
       <p>
         Olá, <strong>{perfil.nome}</strong>. <span className="nota">{perfil.endereco}</span>
       </p>
+
+      <TrajetoDeHoje accessToken={sessao.access_token} quantidadeDeRotas={rotas.length} />
 
       <h3>Minhas rotas</h3>
       {rotas.length === 0 ? (
