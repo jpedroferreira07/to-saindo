@@ -46,6 +46,7 @@ export const TRACOS = {
   local: '<circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3.3M12 18.2v3.3M2.5 12h3.3M18.2 12h3.3"/><circle cx="12" cy="12" r="7.2"/>',
   rota: '<circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="6" r="2.2"/><path d="M8.2 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.8"/>',
   mais: '<path d="M12 5v14M5 12h14"/>',
+  conta: '<circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>',
   fechar: '<path d="m6 6 12 12M18 6 6 18"/>',
   mapa: '<path d="m3.5 6.5 5-2 7 2.5 5-2v12.5l-5 2-7-2.5-5 2V6.5Z"/><path d="M8.5 4.5v12.5M15.5 7v12.5"/>',
   feed: '<path d="M4 6h16M4 12h16M4 18h10"/>',

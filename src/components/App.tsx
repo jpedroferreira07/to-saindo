@@ -15,6 +15,9 @@ import { useMinhaRegiao } from "@/lib/useMinhaRegiao";
 import { useOcorrencias } from "@/lib/useOcorrencias";
 import { BAIRROS } from "@/lib/bairros";
 import { PertoDeMim } from "./PertoDeMim";
+
+// A conta (login, perfil e rotas) só carrega quando a pessoa abre: o Supabase Auth não pesa no primeiro desenho.
+const Conta = dynamic(() => import("./Conta").then((m) => m.Conta), { ssr: false });
 import { BuscaLocal } from "./BuscaLocal";
 import { CartaoOcorrencia } from "./CartaoOcorrencia";
 import { Feed } from "./Feed";
@@ -55,6 +58,8 @@ export function App() {
   const [reportar, setReportar] = useState({ aberto: false, escolhendoLocal: false });
   const [localReporte, setLocalReporte] = useState<LocalDoReporte | null>(null);
   const [apagados, setApagados] = useState<number | null>(null);
+  const [contaAberta, setContaAberta] = useState(false);
+  const [contaMontada, setContaMontada] = useState(false);
 
   const mapa = useRef<MapaHandle>(null);
   const som = useRef<GerenteDeSom | null>(null);
@@ -266,6 +271,17 @@ export function App() {
             </button>
           ))}
         </div>
+        <button
+          type="button"
+          className="botao-icone"
+          aria-label="Minha conta e rotas"
+          onClick={() => {
+            setContaMontada(true);
+            setContaAberta(true);
+          }}
+        >
+          <Icone id="conta" />
+        </button>
         <button type="button" className="botao-icone" aria-pressed={!mudo} onClick={alternarSom} aria-label={mudo ? "Ligar os sons dos meios de transporte" : "Desligar os sons dos meios de transporte"}>
           <Icone id={mudo ? "som-off" : "som"} />
         </button>
@@ -403,6 +419,8 @@ export function App() {
         <Icone id="mais" />
         Reportar
       </button>
+
+      {contaMontada && <Conta aberto={contaAberta} onFechar={() => setContaAberta(false)} />}
 
       <Reportar
         aberto={reportar.aberto}

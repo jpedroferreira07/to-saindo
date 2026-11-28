@@ -61,8 +61,9 @@ export async function assinarTempoReal(
     return () => {};
   }
   try {
-    const { createClient } = await import("@supabase/supabase-js");
-    const cliente = createClient(url, chave);
+    const { clienteNavegador } = await import("./supabase-cliente");
+    const cliente = clienteNavegador();
+    if (!cliente) throw new Error("Supabase não configurado");
     const canal = cliente
       .channel("ocorrencias-ao-vivo")
       .on("postgres_changes", { event: "*", schema: "public", table: "events" }, (p) => {
