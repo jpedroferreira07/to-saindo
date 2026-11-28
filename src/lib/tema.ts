@@ -25,6 +25,15 @@ function doSistema(): Tema {
   return window.matchMedia("(prefers-color-scheme: light)").matches ? "claro" : "escuro";
 }
 
+/** Dentro do celular da tela inicial (iframe): o tema do app vale só ali e não muda o tema do site em volta. */
+function embutido(): boolean {
+  try {
+    return window.self !== window.top;
+  } catch {
+    return true;
+  }
+}
+
 const COR_BARRA: Record<Tema, string> = { escuro: "#0e1116", claro: "#f6f5f2" };
 
 /** A cor da barra do navegador acompanha o tema escolhido (o <meta> do layout só conhece o tema do sistema). */
@@ -74,7 +83,8 @@ export function useTema(): readonly [Tema, () => void] {
   const alternar = useCallback(() => {
     const novo: Tema = lerAplicado() === "claro" ? "escuro" : "claro";
     try {
-      window.localStorage.setItem(CHAVE_TEMA, novo);
+      // Embutido: não guarda a escolha, senão o site (que escuta o armazenamento) trocaria de tema junto.
+      if (!embutido()) window.localStorage.setItem(CHAVE_TEMA, novo);
     } catch {
       // sem armazenamento: o tema vale só nesta visita
     }

@@ -172,3 +172,14 @@ export function Veiculo({ modo, className }: { modo: ModoId; className?: string 
     </svg>
   );
 }
+
+/** O mesmo veículo, para desenhar dentro de outro SVG (centrado na origem), na escala pedida. */
+export function VeiculoNoSvg({ modo, escala = 1 }: { modo: ModoId; escala?: number }) {
+  const d = DESENHOS[modo];
+  const [w, h] = d.caixa;
+  return (
+    <g transform={`scale(${escala}) translate(${-w / 2} ${-(h - 16) / 2})`} aria-hidden="true">
+      {d.corpo}
+    </g>
+  );
+}

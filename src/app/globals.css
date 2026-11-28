@@ -274,7 +274,7 @@ textarea {
 .bv-hero__rota {
   position: absolute;
   right: -30px;
-  top: 10px;
+  top: -80px;
   width: min(640px, 70vw);
   opacity: 0.55;
   pointer-events: none;
@@ -913,6 +913,47 @@ textarea {
 .bv-barra {
   display: none;
 }
+/* Logo do topo: clicar volta ao início da página */
+.bv-logo {
+  display: block;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 8px;
+  color: inherit;
+  cursor: pointer;
+}
+.bv-logo:focus-visible {
+  outline: 2px solid var(--cor-marca);
+  outline-offset: 4px;
+}
+/* Voltar ao topo */
+.bv-topo {
+  position: fixed;
+  z-index: 25;
+  right: clamp(16px, 3vw, 28px);
+  bottom: clamp(16px, 3vw, 28px);
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  color: var(--cor-sobre-marca);
+  background: var(--cor-marca);
+  border: 0;
+  border-radius: 999px;
+  box-shadow: 0 10px 26px rgb(0 0 0 / 0.35);
+  cursor: pointer;
+  animation: bv-topo-entra 0.25s ease-out both;
+}
+.bv-topo:hover {
+  transform: translateY(-2px);
+}
+@keyframes bv-topo-entra {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
 
 /* Tablet e celular: uma coluna e barra de ações fixa embaixo (como um app) */
 @media (max-width: 900px) {
@@ -945,6 +986,9 @@ textarea {
   }
   .boasvindas {
     padding-bottom: 76px;
+  }
+  .bv-topo {
+    bottom: 84px;
   }
   .bv-barra {
     position: fixed;

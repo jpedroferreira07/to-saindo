@@ -11,6 +11,7 @@ import type { MinhaRegiao } from "@/lib/useMinhaRegiao";
 import type { IconeId } from "@/lib/icones-dados";
 import { categoriaDo, COR_CATEGORIA, ROTULO_CATEGORIA, TIPOS, type Categoria, type Confianca, type EventoTipo } from "@/lib/tipos";
 import { CartaoOcorrencia } from "./CartaoOcorrencia";
+import { VeiculoNoSvg } from "./Veiculo";
 import { Logotipo } from "./celular/Logotipo";
 import { AparelhoDemo } from "./AparelhoDemo";
 import { Icone, IconeConfianca } from "./icones";
@@ -307,6 +308,8 @@ function Contador({ valor }: { valor: number }) {
   return <span key={valor} ref={ref} />;
 }
 
+const VOLTA_DA_ROTA_S = 10;
+
 /** Ônibus de perfil, desenhado em traços simples (vira o "personagem" das animações). */
 export function CorpoOnibus() {
   return (
@@ -375,6 +378,8 @@ interface Props {
 /** Primeira tela: o mapa só carrega depois que a pessoa escolhe entrar. */
 export function Boasvindas({ bairro, onBairro, onEntrar, onBairroRapido, eventos, agora, onVerNoMapa, modo, onModo, localizacao, onAbrirConta, carregando, exemplo }: Props) {
   const [tema, alternarTema] = useTema();
+  // O veículo da rota do topo troca a cada volta: carro, moto, bike, ônibus, metrô, VLT, trem e barca, em sequência.
+  const [meioDaRota, setMeioDaRota] = useState(0);
   const noSubsolo = modo === "metro";
   // Carregamento preguiçoso: a imagem do subsolo só é baixada quando alguém passa o mouse no metrô, escolhe o metrô ou com o navegador ocioso.
   const [subsoloPronto, setSubsoloPronto] = useState(false);
@@ -421,6 +426,24 @@ export function Boasvindas({ bairro, onBairro, onEntrar, onBairroRapido, eventos
   const meuBairro = regiaoLocal?.situacao === "dentro" ? regiaoLocal.bairro.nome : null;
 
   const raiz = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const t = window.setInterval(() => setMeioDaRota((i) => (i + 1) % MODOS.length), VOLTA_DA_ROTA_S * 1000);
+    return () => window.clearInterval(t);
+  }, []);
+  // Botão "voltar ao topo": aparece depois de rolar uma tela e meia.
+  const [mostrarTopo, setMostrarTopo] = useState(false);
+  useEffect(() => {
+    const el = raiz.current;
+    if (!el) return;
+    const ao = () => setMostrarTopo(el.scrollTop > 700);
+    el.addEventListener("scroll", ao, { passive: true });
+    return () => el.removeEventListener("scroll", ao);
+  }, []);
+  function voltarAoTopo() {
+    const reduz = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    raiz.current?.scrollTo({ top: 0, behavior: reduz ? "auto" : "smooth" });
+  }
 
   // ScrollTrigger (GSAP): tudo aparece de acordo com a rolagem. A biblioteca é carregada depois da primeira tela.
   // Com "reduzir movimento" nada é animado e o conteúdo já aparece inteiro.
@@ -521,7 +544,9 @@ export function Boasvindas({ bairro, onBairro, onEntrar, onBairroRapido, eventos
 
       <header className="bv-nav">
         <div className="bv-nav__miolo">
-          <Logotipo className="marca-logo" />
+          <button type="button" className="bv-logo" aria-label="Tô saindo: voltar ao início da página" onClick={voltarAoTopo}>
+            <Logotipo className="marca-logo" />
+          </button>
           <nav aria-label="Seções da página inicial" className="bv-nav__links">
             <a href="#bv-agora">Agora</a>
             <a href="#bv-para-voce">Para você</a>
@@ -550,13 +575,11 @@ export function Boasvindas({ bairro, onBairro, onEntrar, onBairroRapido, eventos
             <circle cx="30" cy="360" r="13" className="bv-hero__ponto" />
             <circle cx="520" cy="120" r="13" className="bv-hero__ponto" />
             {!reduzido && (
-              <g>
-                <animateMotion dur="10s" repeatCount="indefinite" rotate="auto">
+              <g key={meioDaRota}>
+                <animateMotion dur={`${VOLTA_DA_ROTA_S}s`} repeatCount="indefinite">
                   <mpath href="#bv-rota" />
                 </animateMotion>
-                <g transform="translate(-25 -23) scale(0.7)">
-                  <CorpoOnibus />
-                </g>
+                <VeiculoNoSvg modo={MODOS[meioDaRota].id} escala={0.75} />
               </g>
             )}
           </svg>
@@ -923,6 +946,14 @@ export function Boasvindas({ bairro, onBairro, onEntrar, onBairroRapido, eventos
           <span>Feito no hackathon, com dados abertos.</span>
         </div>
       </footer>
+
+      {mostrarTopo && (
+        <button type="button" className="bv-topo" onClick={voltarAoTopo} aria-label="Voltar ao topo da página">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M12 19V5M5 12l7-7 7 7" />
+          </svg>
+        </button>
+      )}
 
       <div className="bv-barra">
         <button type="button" className="botao botao--led" onClick={() => onEntrar("mapa")}>
