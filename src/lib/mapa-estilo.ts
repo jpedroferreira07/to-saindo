@@ -39,6 +39,9 @@ export function aplicarEstiloDoMapa(map: MapLibreMap) {
       } else if (layer.type === "line") {
         if (fonte === "waterway") map.setPaintProperty(id, "line-color", c.agua);
         else if (fonte === "transportation") map.setPaintProperty(id, "line-color", VIA_PRINCIPAL.test(id) ? c.via : c.rua);
+        // contornos de parque e uso do solo (verdes no estilo original) ficam neutros; fronteiras discretas
+        else if (fonte === "park" || fonte === "landcover" || fonte === "landuse") map.setPaintProperty(id, "line-color", c.parque);
+        else if (fonte === "boundary") map.setPaintProperty(id, "line-color", c.rotulo);
       } else if (layer.type === "symbol") {
         if (fonte === "poi") {
           // sem ícones de comércio: os balões são os únicos ícones no mapa

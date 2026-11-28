@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import type { ModoId } from "@/lib/modos";
 
-const LED = "#ffb000";
-const FUNDO = "#101215";
+const LED = "#ff5cb8";
+const FUNDO = "#0e1116";
 
 function Roda({ cx, cy, r }: { cx: number; cy: number; r: number }) {
   return (

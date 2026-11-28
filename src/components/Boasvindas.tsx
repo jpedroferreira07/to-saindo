@@ -15,8 +15,8 @@ import { SeletorBairro } from "./SeletorBairro";
 
 /* ---------- Letreiro de LED (matriz de pontos, como o painel do ônibus) ---------- */
 
-const LED = "#ffb000";
-const APAGADO = "#2a1f0d";
+const LED = "#ff5cb8";
+const APAGADO = "#2a1224";
 
 const G: Record<string, string[]> = {
   A: [".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"],
@@ -307,15 +307,15 @@ function Contador({ valor }: { valor: number }) {
 export function CorpoOnibus() {
   return (
     <>
-      <rect x="2" y="4" width="68" height="26" rx="7" fill="#ffb000" />
-      <rect x="8" y="9" width="12" height="10" rx="2" fill="#101215" />
-      <rect x="24" y="9" width="12" height="10" rx="2" fill="#101215" />
-      <rect x="40" y="9" width="12" height="10" rx="2" fill="#101215" />
-      <rect x="56" y="9" width="10" height="10" rx="2" fill="#101215" />
-      <rect x="2" y="22" width="68" height="3" fill="#101215" opacity="0.25" />
+      <rect x="2" y="4" width="68" height="26" rx="7" fill="#ff5cb8" />
+      <rect x="8" y="9" width="12" height="10" rx="2" fill="#0e1116" />
+      <rect x="24" y="9" width="12" height="10" rx="2" fill="#0e1116" />
+      <rect x="40" y="9" width="12" height="10" rx="2" fill="#0e1116" />
+      <rect x="56" y="9" width="10" height="10" rx="2" fill="#0e1116" />
+      <rect x="2" y="22" width="68" height="3" fill="#0e1116" opacity="0.25" />
       <rect x="66" y="23" width="5" height="5" rx="1.5" fill="#fff" />
-      <circle cx="18" cy="31" r="6" fill="#0a0b0d" stroke="#ffb000" strokeWidth="2" />
-      <circle cx="54" cy="31" r="6" fill="#0a0b0d" stroke="#ffb000" strokeWidth="2" />
+      <circle cx="18" cy="31" r="6" fill="#0a0b0d" stroke="#ff5cb8" strokeWidth="2" />
+      <circle cx="54" cy="31" r="6" fill="#0a0b0d" stroke="#ff5cb8" strokeWidth="2" />
     </>
   );
 }

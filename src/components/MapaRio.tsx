@@ -13,11 +13,36 @@ import { caminhoParaLinha, eventosParaPontos, pontoNoCaminho, rumoEntre } from "
 import type { Evento } from "@/lib/eventos";
 import type { ModoId } from "@/lib/modos";
 import type { Rota } from "@/lib/api";
-import { COR_CATEGORIA, COR_ROTA, LISTA_TIPOS, categoriaDo, type EventoTipo } from "@/lib/tipos";
+import { aplicarEstiloDoMapa } from "@/lib/mapa-estilo";
+import type { Tema } from "@/lib/tema";
+import { LISTA_TIPOS, categoriaDo, type Categoria, type EventoTipo } from "@/lib/tipos";
 
-const ESTILO = "https://tiles.openfreemap.org/styles/dark";
-const LED = "#ffb000";
-const FUNDO = "#101215";
+// "liberty" é o estilo que o mapa-estilo.ts sabe recolorir com os tokens do tema (água e parque neutros, sem comércio).
+const ESTILO = "https://tiles.openfreemap.org/styles/liberty";
+
+/** Cores do tema atual lidas dos tokens (CSS), porque o canvas e o MapLibre não entendem var(). */
+interface CoresDoMapa {
+  marca: string;
+  fundo: string;
+  texto: string;
+  sobreCategoria: string;
+  sobreMarca: string;
+  categoria: Record<Categoria, string>;
+  predios: [string, string, string];
+}
+function lerCores(tema: Tema): CoresDoMapa {
+  const css = getComputedStyle(document.documentElement);
+  const v = (nome: string) => css.getPropertyValue(nome).trim();
+  return {
+    marca: v("--cor-marca"),
+    fundo: v("--cor-fundo"),
+    texto: v("--cor-texto"),
+    sobreCategoria: v("--cor-sobre-categoria"),
+    sobreMarca: v("--cor-sobre-marca"),
+    categoria: { seguranca: v("--cat-seguranca"), mobilidade: v("--cat-mobilidade"), clima: v("--cat-clima"), zeladoria: v("--cat-zeladoria"), geral: v("--cat-geral") },
+    predios: tema === "claro" ? ["#dfdcd5", "#d0ccc4", "#c2beb5"] : ["#222832", "#2f3744", "#3d4757"],
+  };
+}
 const PITCH_3D = 58;
 const BEARING_3D = -17;
 /** Tempo de uma volta do veículo pela rota, por meio. */
@@ -48,6 +73,8 @@ interface Props {
   vista3d: boolean;
   visivel: boolean;
   usuario: LatLng | null;
+  /** Tema atual: o mapa se refaz com as cores dele quando muda. */
+  tema: Tema;
   onErro: () => void;
   ref?: Ref<MapaHandle>;
 }
@@ -55,15 +82,15 @@ interface Props {
 const vazio = { type: "FeatureCollection" as const, features: [] };
 
 /** Balão do mapa: gota escura com contorno da cor da categoria (tracejado quando é relato) e o ícone do tipo. */
-async function criarBalao(tipo: EventoTipo, relato: boolean): Promise<ImageData> {
-  const cor = COR_CATEGORIA[categoriaDo(tipo)];
+async function criarBalao(tipo: EventoTipo, relato: boolean, c: CoresDoMapa): Promise<ImageData> {
+  const cor = c.categoria[categoriaDo(tipo)];
   const escala = 2;
   const L = 48;
   const A = 60;
-  const c = document.createElement("canvas");
-  c.width = L * escala;
-  c.height = A * escala;
-  const ctx = c.getContext("2d");
+  const tela = document.createElement("canvas");
+  tela.width = L * escala;
+  tela.height = A * escala;
+  const ctx = tela.getContext("2d");
   if (!ctx) throw new Error("Canvas indisponível");
   ctx.scale(escala, escala);
   ctx.beginPath();
@@ -71,23 +98,24 @@ async function criarBalao(tipo: EventoTipo, relato: boolean): Promise<ImageData>
   ctx.lineTo(13.7, 38);
   ctx.arc(24, 22, 19, 2.14, 1.0 + Math.PI * 2, false);
   ctx.closePath();
-  ctx.fillStyle = FUNDO;
+  // Identidade: gota na cor da categoria, borda de 2 px na cor do fundo; relato (não confirmado) com a borda tracejada.
+  ctx.fillStyle = cor;
   ctx.fill();
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = cor;
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = c.fundo;
   ctx.setLineDash(relato ? [5, 4] : []);
   ctx.stroke();
   const img = new Image();
-  img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgDoIcone(tipo, cor, 48))}`;
+  img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgDoIcone(tipo, c.sobreCategoria, 48))}`;
   await img.decode();
   ctx.drawImage(img, 12, 10, 24, 24);
-  return ctx.getImageData(0, 0, c.width, c.height);
+  return ctx.getImageData(0, 0, tela.width, tela.height);
 }
 
-function elementoDoVeiculo(modo: ModoId): HTMLElement {
+function elementoDoVeiculo(modo: ModoId, corIcone: string): HTMLElement {
   const el = document.createElement("div");
   el.className = "veiculo-mapa";
-  el.innerHTML = svgDoIcone(modo, FUNDO, 28); // constante do código, nunca entrada do usuário
+  el.innerHTML = svgDoIcone(modo, corIcone, 28); // constante do código, nunca entrada do usuário
   return el;
 }
 
@@ -99,13 +127,14 @@ function elementoDoPonto(letra: string): HTMLElement {
 }
 
 /** Mapa do Rio (MapLibre + OpenFreeMap), limitado à cidade, com prédios em 3D. */
-export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, modo, escolhendoLocal, vista3d, visivel, usuario, onErro, ref }: Props) {
+export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, modo, escolhendoLocal, vista3d, visivel, usuario, tema, onErro, ref }: Props) {
   const caixa = useRef<HTMLDivElement>(null);
   const mapa = useRef<MapaGL | null>(null);
   const [pronto, setPronto] = useState(false);
   // Valores que os ouvintes do mapa precisam ler sempre atualizados, sem recriar o mapa.
   const aoSelecionar = useRef(onSelecionar);
   const aoErro = useRef(onErro);
+  const cores = useRef<CoresDoMapa | null>(null);
   const em3d = useRef(vista3d);
   const escolhendo = useRef(escolhendoLocal);
   const rumoDaRota = useRef(0);
@@ -127,6 +156,8 @@ export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, 
   useEffect(() => {
     if (!caixa.current) return;
     let vivo = true;
+    const c = lerCores(tema);
+    cores.current = c;
     const m = new maplibregl.Map({
       container: caixa.current,
       style: ESTILO,
@@ -150,11 +181,12 @@ export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, 
 
     m.on("load", async () => {
       try {
+        aplicarEstiloDoMapa(m);
         // Ícones dos balões: um por tipo, firme ou tracejado (relato).
         await Promise.all(
           LISTA_TIPOS.flatMap((tipo) =>
             [false, true].map(async (relato) => {
-              const dados = await criarBalao(tipo, relato);
+              const dados = await criarBalao(tipo, relato, c);
               if (vivo && !m.hasImage(`pin-${tipo}-${relato ? "r" : "f"}`)) m.addImage(`pin-${tipo}-${relato ? "r" : "f"}`, dados, { pixelRatio: 2 });
             }),
           ),
@@ -172,7 +204,7 @@ export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, 
             "source-layer": "building",
             minzoom: 12,
             paint: {
-              "fill-extrusion-color": ["interpolate", ["linear"], ["coalesce", ["get", "render_height"], 8], 0, "#2a2f3a", 60, "#3b4150", 200, "#4f5666"],
+              "fill-extrusion-color": ["interpolate", ["linear"], ["coalesce", ["get", "render_height"], 8], 0, c.predios[0], 60, c.predios[1], 200, c.predios[2]],
               "fill-extrusion-height": ["coalesce", ["get", "render_height"], 8],
               "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
               "fill-extrusion-opacity": 0.88,
@@ -182,8 +214,8 @@ export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, 
         );
 
         m.addSource("rota", { type: "geojson", data: vazio });
-        m.addLayer({ id: "rota-borda", type: "line", source: "rota", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": FUNDO, "line-width": 10 } });
-        m.addLayer({ id: "rota-linha", type: "line", source: "rota", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": COR_ROTA, "line-width": 5 } });
+        m.addLayer({ id: "rota-borda", type: "line", source: "rota", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": c.fundo, "line-width": 10 } });
+        m.addLayer({ id: "rota-linha", type: "line", source: "rota", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": c.marca, "line-width": 6 } });
 
         m.addSource("ocorrencias", { type: "geojson", data: vazio, cluster: true, clusterRadius: 46, clusterMaxZoom: 14 });
         m.addLayer({
@@ -191,7 +223,7 @@ export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, 
           type: "circle",
           source: "ocorrencias",
           filter: ["has", "point_count"],
-          paint: { "circle-color": LED, "circle-radius": ["step", ["get", "point_count"], 17, 5, 21, 15, 26], "circle-stroke-width": 3, "circle-stroke-color": FUNDO },
+          paint: { "circle-color": c.texto, "circle-radius": ["step", ["get", "point_count"], 17, 5, 21, 15, 26], "circle-stroke-width": 3, "circle-stroke-color": c.fundo },
         });
         m.addLayer({
           id: "grupos-numero",
@@ -199,7 +231,7 @@ export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, 
           source: "ocorrencias",
           filter: ["has", "point_count"],
           layout: { "text-field": ["get", "point_count_abbreviated"], "text-font": ["Noto Sans Regular"], "text-size": 14, "text-allow-overlap": true },
-          paint: { "text-color": FUNDO },
+          paint: { "text-color": c.fundo },
         });
         m.addLayer({
           id: "pontos",
@@ -213,7 +245,7 @@ export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, 
           type: "circle",
           source: "ocorrencias",
           filter: ["==", ["get", "id"], ""],
-          paint: { "circle-radius": 27, "circle-color": "rgba(255,176,0,0.12)", "circle-stroke-color": LED, "circle-stroke-width": 3, "circle-translate": [0, -36], "circle-translate-anchor": "viewport" },
+          paint: { "circle-radius": 27, "circle-color": "rgba(0,0,0,0)", "circle-stroke-color": c.marca, "circle-stroke-width": 3, "circle-translate": [0, -36], "circle-translate-anchor": "viewport" },
         });
 
         const camadas3d = em3d.current ? "visible" : "none";
@@ -253,7 +285,7 @@ export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, 
       m.remove();
       mapa.current = null;
     };
-  }, []);
+  }, [tema]);
 
   /* Dados: balões. */
   useEffect(() => {
@@ -343,7 +375,7 @@ export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, 
   useEffect(() => {
     const m = mapa.current;
     if (!m || !pronto || !rota) return;
-    const marca = new maplibregl.Marker({ element: elementoDoVeiculo(modo), pitchAlignment: "viewport" });
+    const marca = new maplibregl.Marker({ element: elementoDoVeiculo(modo, cores.current?.sobreMarca ?? "#0e1116"), pitchAlignment: "viewport" });
     const inicio = performance.now();
     const volta = VOLTA_MS[modo];
     let quadro = 0;
@@ -378,9 +410,9 @@ export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, 
       {rota && (modo === "metro" || modo === "barca") && <div key={modo} className={`mapa__clima mapa__clima--${modo}`} aria-hidden="true" />}
       {escolhendoLocal && (
         <div className="mapa__alfinete" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="44" height="44" fill={FUNDO} stroke={LED} strokeWidth="1.8" strokeLinejoin="round">
+          <svg viewBox="0 0 24 24" width="44" height="44" strokeWidth="1.8" strokeLinejoin="round" style={{ fill: "var(--cor-marca)", stroke: "var(--cor-fundo)" }}>
             <path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z" />
-            <circle cx="12" cy="10" r="2.4" fill={LED} />
+            <circle cx="12" cy="10" r="2.4" fill="#fff" />
           </svg>
         </div>
       )}

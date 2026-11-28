@@ -13,6 +13,7 @@ import { MODOS, modoPorId, type ModoId } from "@/lib/modos";
 import { GerenteDeSom } from "@/lib/som";
 import { useMinhaRegiao } from "@/lib/useMinhaRegiao";
 import { useOcorrencias } from "@/lib/useOcorrencias";
+import { useTema } from "@/lib/tema";
 import { BAIRROS } from "@/lib/bairros";
 import { Boasvindas } from "./Boasvindas";
 import { PertoDeMim } from "./PertoDeMim";
@@ -213,6 +214,8 @@ export function App() {
     const m = modoPorId(id);
     if (m) void som.current?.tocar(m.sons);
   }
+
+  const [tema, alternarTema] = useTema();
 
   function alternarSom() {
     const g = som.current;
@@ -429,6 +432,9 @@ export function App() {
         >
           <Icone id="conta" />
         </button>
+        <button type="button" className="botao-icone" onClick={alternarTema} aria-label={tema === "claro" ? "Mudar para o tema escuro" : "Mudar para o tema claro"}>
+          <Icone id={tema === "claro" ? "lua" : "sol"} />
+        </button>
         <button type="button" className="botao-icone" aria-pressed={!mudo} onClick={alternarSom} aria-label={mudo ? "Ligar os sons dos meios de transporte" : "Desligar os sons dos meios de transporte"}>
           <Icone id={mudo ? "som-off" : "som"} />
         </button>
@@ -464,6 +470,7 @@ export function App() {
               vista3d={vista3d}
               visivel={filtros.aba === "mapa"}
               usuario={posicaoDaPessoa}
+              tema={tema}
               onErro={() => setMapaFalhou(true)}
             />
           )}

@@ -1,22 +1,49 @@
 /* Tô saindo: tokens da direção visual (docs/design/DIRECAO-VISUAL.md, opção B "Cores dos consórcios").
    Contraste sobre o fundo: LED 10,2:1 · texto 16,3:1 · clima 6,7:1 · segurança 6,1:1 · mobilidade 7,8:1. */
+@import "../styles/tokens.css";
+
+/* Tô saindo: paleta da identidade visual (docs/design/IDENTIDADE-VISUAL.md; valores em src/styles/tokens.css).
+   Os nomes antigos abaixo continuam valendo, mas agora apontam para os tokens, então seguem o tema claro e o escuro.
+   --led é a cor da marca ("você": Reportar, aba ativa, filtro ativo, rota). */
 :root {
-  --fundo: #101215;
-  --fundo-2: #181b20;
-  --led: #ffb000;
-  --rota: #ff2bd6; /* magenta: igual a COR_ROTA em src/lib/tipos.ts */
-  --texto: #edeff2;
-  --texto-suave: #aab0ba; /* 8,2:1 sobre o fundo */
-  --painel: rgb(20 23 28 / 0.94);
-  --linha: rgb(255 176 0 / 0.35);
-  --linha-neutra: rgb(237 239 242 / 0.16);
+  --fundo: var(--cor-fundo);
+  --fundo-2: var(--cor-superficie);
+  --fundo-3: var(--cor-superficie-2);
+  --led: var(--cor-marca);
+  --rota: var(--cor-marca);
+  --texto: var(--cor-texto);
+  --texto-suave: var(--cor-texto-apoio);
+  --painel: color-mix(in srgb, var(--cor-superficie) 94%, transparent);
+  --linha: color-mix(in srgb, var(--cor-marca) 35%, transparent);
+  --linha-neutra: var(--cor-borda);
   --raio: 14px;
-  --fundo-3: #20242b;
   --raio-g: 20px;
   --fonte-led: "Doto", ui-monospace, monospace;
   --fonte-texto: "Sora", system-ui, sans-serif;
   --topo: 60px;
   --abas: 0px;
+}
+
+/* A abertura e as cenas de transição são noturnas por desenho (fundos do Rio à noite): ficam no escuro nos dois temas. */
+.boasvindas,
+.cortina,
+.cena {
+  color-scheme: dark;
+  --cor-fundo: #0e1116;
+  --cor-superficie: #171b22;
+  --cor-superficie-2: #20252e;
+  --cor-borda: #2a303a;
+  --cor-texto: #eceff3;
+  --cor-texto-apoio: #9aa3ae;
+  --cor-marca: #ff5cb8;
+  --cor-sobre-marca: #0e1116;
+  --cat-seguranca: #ff5f57;
+  --cat-mobilidade: #ffa23a;
+  --cat-clima: #4fa8ff;
+  --cat-zeladoria: #3fc98a;
+  --cat-geral: #a3acb9;
+  --cor-sobre-categoria: #0e1116;
+  color: var(--cor-texto);
 }
 
 *,
@@ -32,7 +59,6 @@
 html {
   background: var(--fundo);
   color: var(--texto);
-  color-scheme: dark;
 }
 
 body {
@@ -80,7 +106,7 @@ textarea {
   top: -80px;
   z-index: 100;
   background: var(--led);
-  color: #101215;
+  color: var(--cor-sobre-marca);
   font-weight: 800;
   padding: 10px 16px;
   border-radius: 8px;
@@ -144,8 +170,8 @@ textarea {
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(90deg, rgb(16 18 21 / 0.88) 0%, rgb(16 18 21 / 0.5) 45%, rgb(16 18 21 / 0.05) 100%),
-    linear-gradient(to bottom, rgb(16 18 21 / 0.55) 0%, transparent 22%),
+    linear-gradient(90deg, color-mix(in srgb, var(--cor-fundo) 88%, transparent) 0%, color-mix(in srgb, var(--cor-fundo) 50%, transparent) 45%, color-mix(in srgb, var(--cor-fundo) 5%, transparent) 100%),
+    linear-gradient(to bottom, color-mix(in srgb, var(--cor-fundo) 55%, transparent) 0%, transparent 22%),
     linear-gradient(to top, var(--fundo) 0%, transparent 32%);
 }
 /* Seletor "Como você vai?" do topo */
@@ -174,7 +200,7 @@ textarea {
   font-weight: 700;
   font-size: 0.9rem;
   color: var(--texto);
-  background: rgb(16 18 21 / 0.7);
+  background: color-mix(in srgb, var(--cor-fundo) 70%, transparent);
   border: 1px solid var(--linha-neutra);
   border-radius: 999px;
   cursor: pointer;
@@ -189,7 +215,7 @@ textarea {
   transform: translateY(-2px);
 }
 .modo-chip[aria-checked="true"] {
-  color: #101215;
+  color: var(--cor-sobre-marca);
   background: var(--led);
   border-color: var(--led);
 }
@@ -210,7 +236,7 @@ textarea {
   position: sticky;
   top: 0;
   z-index: 20;
-  background: rgb(16 18 21 / 0.97);
+  background: color-mix(in srgb, var(--cor-fundo) 97%, transparent);
   border-bottom: 1px solid var(--linha-neutra);
 }
 .bv-nav__miolo {
@@ -237,11 +263,11 @@ textarea {
 }
 .bv-nav__links a.ativo {
   color: var(--led);
-  background: rgb(255 176 0 / 0.12);
+  background: color-mix(in srgb, var(--cor-marca) 12%, transparent);
 }
 .bv-nav__links a:hover {
   color: var(--texto);
-  background: rgb(255 255 255 / 0.07);
+  background: color-mix(in srgb, var(--cor-texto) 7%, transparent);
 }
 .bv-nav .botao {
   margin-left: auto;
@@ -276,7 +302,7 @@ textarea {
 }
 .bv-hero__rota-fundo {
   fill: none;
-  stroke: rgb(255 43 214 / 0.14);
+  stroke: color-mix(in srgb, var(--cor-marca) 14%, transparent);
   stroke-width: 16;
   stroke-linecap: round;
 }
@@ -314,7 +340,7 @@ textarea {
   font-size: 0.85rem;
   font-weight: 600;
   color: var(--texto-suave);
-  background: rgb(24 27 32 / 0.9);
+  background: color-mix(in srgb, var(--cor-superficie) 90%, transparent);
   border: 1px solid var(--linha);
   border-radius: 999px;
 }
@@ -363,10 +389,10 @@ textarea {
   display: grid;
   gap: 14px;
   padding: 20px;
-  background: linear-gradient(160deg, rgb(32 36 43 / 0.92), rgb(20 23 28 / 0.92));
+  background: linear-gradient(160deg, color-mix(in srgb, var(--cor-superficie-2) 92%, transparent), color-mix(in srgb, var(--cor-superficie) 92%, transparent));
   border: 1px solid var(--linha);
   border-radius: 28px;
-  box-shadow: 0 30px 70px rgb(0 0 0 / 0.5), 0 0 60px rgb(255 176 0 / 0.08);
+  box-shadow: 0 30px 70px rgb(0 0 0 / 0.5), 0 0 60px color-mix(in srgb, var(--cor-marca) 8%, transparent);
   scroll-margin-top: calc(var(--topo) + 12px);
 }
 .letreiro-led {
@@ -480,7 +506,7 @@ textarea {
   scroll-margin-top: var(--topo);
 }
 .bv-secao--faixa {
-  background: linear-gradient(180deg, var(--fundo-2), rgb(24 27 32 / 0.6));
+  background: linear-gradient(180deg, var(--fundo-2), color-mix(in srgb, var(--cor-superficie) 60%, transparent));
   border-block: 1px solid var(--linha-neutra);
 }
 .bv-secao__topo {
@@ -592,8 +618,8 @@ textarea {
   gap: clamp(20px, 4vw, 48px);
   align-items: center;
   padding: clamp(22px, 4vw, 40px);
-  background: linear-gradient(135deg, rgb(255 43 214 / 0.12), rgb(255 176 0 / 0.06));
-  border: 1px solid rgb(255 43 214 / 0.35);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--cor-marca) 12%, transparent), color-mix(in srgb, var(--cor-marca) 6%, transparent));
+  border: 1px solid color-mix(in srgb, var(--cor-marca) 35%, transparent);
   border-radius: 28px;
 }
 .para-voce__texto {
@@ -618,7 +644,7 @@ textarea {
   margin: 0;
   padding: 18px;
   color: var(--texto-suave);
-  background: rgb(16 18 21 / 0.7);
+  background: color-mix(in srgb, var(--cor-fundo) 70%, transparent);
   border: 1px dashed var(--linha-neutra);
   border-radius: 18px;
 }
@@ -631,8 +657,8 @@ textarea {
   font-size: 0.85rem;
   font-weight: 800;
   color: var(--rota);
-  background: rgb(255 43 214 / 0.12);
-  border: 1px solid rgb(255 43 214 / 0.4);
+  background: color-mix(in srgb, var(--cor-marca) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--cor-marca) 40%, transparent);
   border-radius: 999px;
 }
 .radar {
@@ -645,7 +671,7 @@ textarea {
 }
 .radar__anel {
   position: absolute;
-  border: 2px solid rgb(255 43 214 / 0.45);
+  border: 2px solid color-mix(in srgb, var(--cor-marca) 45%, transparent);
   border-radius: 50%;
   animation: radar 3.2s ease-out infinite;
 }
@@ -675,10 +701,10 @@ textarea {
   place-items: center;
   width: 64px;
   height: 64px;
-  color: #101215;
+  color: var(--cor-sobre-marca);
   background: var(--led);
   border-radius: 50%;
-  box-shadow: 0 0 30px rgb(255 176 0 / 0.6);
+  box-shadow: 0 0 30px color-mix(in srgb, var(--cor-marca) 60%, transparent);
 }
 .radar__pin svg {
   width: 34px;
@@ -704,7 +730,7 @@ textarea {
 .bairro-card:hover {
   transform: translateY(-3px);
   border-color: var(--led);
-  box-shadow: 0 14px 34px rgb(0 0 0 / 0.4), 0 0 24px rgb(255 176 0 / 0.14);
+  box-shadow: 0 14px 34px rgb(0 0 0 / 0.4), 0 0 24px color-mix(in srgb, var(--cor-marca) 14%, transparent);
 }
 .bairro-card__topo {
   display: flex;
@@ -724,7 +750,7 @@ textarea {
   width: 32px;
   height: 32px;
   color: var(--led);
-  background: rgb(255 176 0 / 0.12);
+  background: color-mix(in srgb, var(--cor-marca) 12%, transparent);
   border-radius: 50%;
 }
 .bairro-card__nome {
@@ -776,8 +802,8 @@ textarea {
   width: 50px;
   height: 50px;
   color: var(--led);
-  background: rgb(255 176 0 / 0.13);
-  border: 1px solid rgb(255 176 0 / 0.35);
+  background: color-mix(in srgb, var(--cor-marca) 13%, transparent);
+  border: 1px solid color-mix(in srgb, var(--cor-marca) 35%, transparent);
   border-radius: 16px;
 }
 .passo__caixa svg {
@@ -789,7 +815,7 @@ textarea {
   font-size: 2.6rem;
   font-weight: 900;
   line-height: 1;
-  color: rgb(255 176 0 / 0.3);
+  color: color-mix(in srgb, var(--cor-marca) 30%, transparent);
 }
 .passo__titulo {
   margin: 8px 0 0;
@@ -848,8 +874,8 @@ textarea {
   z-index: 1;
   padding: clamp(48px, 7vw, 88px) 0;
   background:
-    radial-gradient(ellipse 60% 120% at 85% 50%, rgb(255 43 214 / 0.16), transparent 70%),
-    linear-gradient(135deg, rgb(255 176 0 / 0.2), rgb(255 176 0 / 0.04));
+    radial-gradient(ellipse 60% 120% at 85% 50%, color-mix(in srgb, var(--cor-marca) 16%, transparent), transparent 70%),
+    linear-gradient(135deg, color-mix(in srgb, var(--cor-marca) 20%, transparent), color-mix(in srgb, var(--cor-marca) 4%, transparent));
   border-block: 1px solid var(--linha);
 }
 .bv-cta__miolo {
@@ -937,7 +963,7 @@ textarea {
     grid-template-columns: 1fr 1fr;
     gap: 10px;
     padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
-    background: rgb(16 18 21 / 0.92);
+    background: color-mix(in srgb, var(--cor-fundo) 92%, transparent);
     border-top: 1px solid var(--linha-neutra);
   }
   .bv-barra .botao {
@@ -1066,7 +1092,7 @@ textarea {
   left: 0;
   right: 0;
   bottom: 0;
-  border-top: 3px dashed rgb(255 43 214 / 0.55);
+  border-top: 3px dashed color-mix(in srgb, var(--cor-marca) 55%, transparent);
 }
 .bv-cta__passa {
   position: absolute;
@@ -1105,9 +1131,9 @@ textarea {
   display: grid;
   place-items: center;
   background:
-    radial-gradient(ellipse 50% 60% at 50% 50%, rgb(255 176 0 / 0.16), transparent 70%),
+    radial-gradient(ellipse 50% 60% at 50% 50%, color-mix(in srgb, var(--cor-marca) 16%, transparent), transparent 70%),
     var(--fundo);
-  box-shadow: 0 0 80px rgb(255 176 0 / 0.5);
+  box-shadow: 0 0 80px color-mix(in srgb, var(--cor-marca) 50%, transparent);
 }
 .cortina--dir {
   border-right: 6px solid var(--led);
@@ -1215,7 +1241,7 @@ textarea {
   font-size: 0.78rem;
   font-weight: 700;
   color: var(--texto);
-  background: rgb(16 18 21 / 0.82);
+  background: color-mix(in srgb, var(--cor-fundo) 82%, transparent);
   border: 1px solid var(--linha-neutra);
   border-radius: 999px;
 }
@@ -1419,7 +1445,7 @@ textarea {
 }
 .mapa-lateral li[data-selecionado="true"] .cartao {
   border-color: var(--led);
-  box-shadow: 0 0 0 1px var(--led), 0 0 24px rgb(255 176 0 / 0.2);
+  box-shadow: 0 0 0 1px var(--led), 0 0 24px color-mix(in srgb, var(--cor-marca) 20%, transparent);
 }
 
 /* Quem pede menos movimento vê tudo parado e já no lugar */
@@ -1490,7 +1516,7 @@ textarea {
   align-items: center;
   gap: 20px;
   padding: 0 clamp(12px, 3vw, 28px);
-  background: rgb(16 18 21 / 0.82);
+  background: color-mix(in srgb, var(--cor-fundo) 82%, transparent);
   border-bottom: 1px solid var(--linha-neutra);
   z-index: 30;
 }
@@ -1503,7 +1529,7 @@ textarea {
   font-size: clamp(1.2rem, 3vw, 1.7rem);
   letter-spacing: 0.08em;
   color: var(--led);
-  text-shadow: 0 0 14px rgb(255 176 0 / 0.5);
+  text-shadow: 0 0 14px color-mix(in srgb, var(--cor-marca) 50%, transparent);
   background: none;
   border: 0;
   padding: 0;
@@ -1541,7 +1567,7 @@ textarea {
   height: 20px;
 }
 .aba[aria-selected="true"] {
-  color: #101215;
+  color: var(--cor-sobre-marca);
   background: var(--led);
 }
 .aba:hover {
@@ -1562,7 +1588,7 @@ textarea {
   overflow-y: auto;
   overscroll-behavior: contain;
   background:
-    linear-gradient(to bottom, rgb(16 18 21 / 0.82), rgb(16 18 21 / 0.94) 70%),
+    linear-gradient(to bottom, color-mix(in srgb, var(--cor-fundo) 82%, transparent), color-mix(in srgb, var(--cor-fundo) 94%, transparent) 70%),
     url("/fundos/rio-noite-v3.webp") center top / cover no-repeat;
 }
 
@@ -1596,11 +1622,11 @@ textarea {
   flex: none;
 }
 .botao--led {
-  background: linear-gradient(180deg, #ffc233, var(--led));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--cor-marca), white 18%), var(--led));
   border-color: var(--led);
-  color: #101215;
+  color: var(--cor-sobre-marca);
   font-weight: 800;
-  box-shadow: 0 8px 22px rgb(255 176 0 / 0.28);
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--cor-marca) 28%, transparent);
 }
 .botao--contorno {
   background: transparent;
@@ -1608,7 +1634,7 @@ textarea {
   border-color: var(--led);
 }
 .botao--escuro {
-  background: rgb(32 36 43 / 0.85);
+  background: color-mix(in srgb, var(--cor-superficie-2) 85%, transparent);
   color: var(--texto);
   border-color: var(--linha-neutra);
 }
@@ -1680,10 +1706,10 @@ textarea {
 }
 .campo input::placeholder,
 .campo textarea::placeholder {
-  color: #7d8490;
+  color: var(--cor-texto-apoio);
 }
 .campo [aria-invalid="true"] {
-  border-color: #ff5a4f;
+  border-color: var(--cat-seguranca);
 }
 .campo--bairro {
   margin-top: 0;
@@ -1704,7 +1730,7 @@ textarea {
   font-size: 0.92rem;
 }
 .retorno--erro {
-  color: #ff8a82;
+  color: var(--cat-seguranca);
 }
 
 /* ---------- Busca (combobox) ---------- */
@@ -1774,14 +1800,14 @@ textarea {
 }
 .busca__opcao[aria-selected="true"],
 .busca__opcao:hover {
-  background: rgb(255 176 0 / 0.14);
+  background: color-mix(in srgb, var(--cor-marca) 14%, transparent);
 }
 
 /* ---------- Mapa ---------- */
 .mapa {
   position: absolute;
   inset: 0;
-  background: #0c0c0c;
+  background: var(--mapa-base);
 }
 .mapa > .mapa__tela {
   /* o CSS do maplibre põe position: relative na mesma classe; aqui a especificidade maior vence */
@@ -1845,7 +1871,7 @@ textarea {
   border-radius: 999px;
 }
 .mapa-aviso {
-  border-color: #ff5a4f;
+  border-color: var(--cat-seguranca);
   border-radius: 14px;
 }
 
@@ -1857,7 +1883,7 @@ textarea {
   background: var(--rota);
   border: 3px solid var(--fundo);
   border-radius: 50%;
-  box-shadow: 0 0 0 2px var(--rota), 0 6px 18px rgb(0 0 0 / 0.6), 0 0 24px rgb(255 43 214 / 0.7);
+  box-shadow: 0 0 0 2px var(--rota), 0 6px 18px rgb(0 0 0 / 0.6), 0 0 24px color-mix(in srgb, var(--cor-marca) 70%, transparent);
 }
 .ponto-rota {
   display: grid;
@@ -1874,10 +1900,10 @@ textarea {
 .ponto-usuario {
   width: 18px;
   height: 18px;
-  background: #4d9bff;
+  background: var(--cor-marca);
   border: 3px solid #fff;
   border-radius: 50%;
-  box-shadow: 0 0 0 6px rgb(77 155 255 / 0.3);
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--cor-marca) 30%, transparent);
 }
 
 /* ---------- Folhas e diálogo ---------- */
@@ -1931,7 +1957,7 @@ textarea {
   min-height: 60px;
   padding: 6px 2px;
   font-size: 0.72rem;
-  background: rgb(255 255 255 / 0.05);
+  background: color-mix(in srgb, var(--cor-texto) 5%, transparent);
   border: 1px solid var(--linha-neutra);
   border-radius: 12px;
   cursor: pointer;
@@ -1943,8 +1969,8 @@ textarea {
 }
 .meio[aria-checked="true"] {
   border-color: var(--led);
-  background: rgb(255 176 0 / 0.16);
-  box-shadow: 0 0 18px rgb(255 176 0 / 0.25);
+  background: color-mix(in srgb, var(--cor-marca) 16%, transparent);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--cor-marca) 25%, transparent);
 }
 .rota__resumo {
   margin: 12px 0 0;
@@ -1959,7 +1985,7 @@ textarea {
   padding: 8px 12px 12px;
   border: 1px solid var(--led);
   border-radius: 14px;
-  background: rgba(255, 176, 0, 0.06);
+  background: color-mix(in srgb, var(--cor-marca) 6%, transparent);
 }
 .rota__detalhe .rota__subtitulo {
   margin: 0;
@@ -2017,7 +2043,7 @@ textarea {
   padding: 8px 4px;
   font-size: 0.74rem;
   text-align: center;
-  background: rgb(255 255 255 / 0.05);
+  background: color-mix(in srgb, var(--cor-texto) 5%, transparent);
   border: 1px solid var(--linha-neutra);
   border-radius: 12px;
   cursor: pointer;
@@ -2029,7 +2055,7 @@ textarea {
 }
 .tipo-opcao[aria-checked="true"] {
   border-color: var(--cor, var(--led));
-  background: rgb(255 255 255 / 0.1);
+  background: color-mix(in srgb, var(--cor-texto) 10%, transparent);
   box-shadow: 0 0 0 1px var(--cor, var(--led)) inset;
 }
 .reporte__local {
@@ -2117,7 +2143,7 @@ textarea {
   font-size: 0.7rem;
   font-weight: 800;
   text-transform: uppercase;
-  color: #101215;
+  color: var(--cor-sobre-marca);
   background: var(--led);
   border-radius: 999px;
 }
@@ -2215,11 +2241,11 @@ textarea {
   min-height: 58px;
   padding: 0 26px;
   font-weight: 800;
-  color: #101215;
-  background: linear-gradient(180deg, #ffc233, var(--led));
+  color: var(--cor-sobre-marca);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--cor-marca), white 18%), var(--led));
   border: 0;
   border-radius: 999px;
-  box-shadow: 0 14px 34px rgb(0 0 0 / 0.5), 0 0 30px rgb(255 176 0 / 0.45);
+  box-shadow: 0 14px 34px rgb(0 0 0 / 0.5), 0 0 30px color-mix(in srgb, var(--cor-marca) 45%, transparent);
   cursor: pointer;
 }
 .fab svg {
@@ -2243,7 +2269,7 @@ textarea {
     padding: 0;
     gap: 0;
     z-index: 30;
-    background: rgb(16 18 21 / 0.94);
+    background: color-mix(in srgb, var(--cor-fundo) 94%, transparent);
     border: 0;
     border-top: 1px solid var(--linha-neutra);
     border-radius: 0;
@@ -2374,7 +2400,7 @@ textarea {
   border-top: 1px solid var(--linha-neutra);
 }
 .botao--perigo {
-  color: #fff;
-  background: #c93b32;
-  border-color: #c93b32;
+  color: var(--cor-sobre-categoria);
+  background: var(--cat-seguranca);
+  border-color: var(--cat-seguranca);
 }

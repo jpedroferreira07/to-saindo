@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { horaDoRio, haQuanto, type Evento } from "@/lib/eventos";
-import { COR_CATEGORIA, CONFIANCA_ROTULO, ROTULO_CATEGORIA, TIPOS } from "@/lib/tipos";
+import { COR_CATEGORIA_CSS, CONFIANCA_ROTULO, ROTULO_CATEGORIA, TIPOS } from "@/lib/tipos";
 import { Icone, IconeConfianca } from "./icones";
 
 interface Props {
@@ -19,7 +19,7 @@ interface Props {
  */
 export function CartaoOcorrencia({ evento, agora, compacto = false, acoes, titulo: Titulo = "h3" }: Props) {
   const info = TIPOS[evento.tipo];
-  const cor = COR_CATEGORIA[evento.categoria];
+  const cor = COR_CATEGORIA_CSS[evento.categoria];
   return (
     <article className="cartao" style={{ ["--cor" as string]: cor }}>
       <Icone id={evento.tipo} className="cartao__icone" />

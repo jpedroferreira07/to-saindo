@@ -50,19 +50,28 @@ export const ROTULO_CATEGORIA: Record<Categoria, string> = {
 };
 
 /**
- * Cor de cada categoria. Nunca é o único sinal: sempre vem com ícone e rótulo.
- * Clima é azul-céu e segurança é azul-royal (dois azuis, fáceis de separar); todas passam de 4,5:1 sobre o fundo #101215.
+ * Cor de cada categoria no modo escuro (identidade visual, src/styles/tokens.css). Nunca é o único sinal: sempre vem com ícone e rótulo.
+ * Serve ao que não lê CSS (canvas e estilo do mapa, cenas escuras). Na interface, use COR_CATEGORIA_CSS, que segue o tema claro e o escuro.
  */
 export const COR_CATEGORIA: Record<Categoria, string> = {
-  seguranca: "#6f7bff",
-  mobilidade: "#3dbe63",
-  clima: "#38bdf8",
-  zeladoria: "#ff8a3d",
-  geral: "#ffe14d",
+  seguranca: "#ff5f57",
+  mobilidade: "#ffa23a",
+  clima: "#4fa8ff",
+  zeladoria: "#3fc98a",
+  geral: "#a3acb9",
 };
 
-/** Cor da rota no mapa (e dos pontos A e B). Fica fora das cores das categorias para nunca ser confundida com uma ocorrência. */
-export const COR_ROTA = "#ff2bd6";
+/** A mesma cor como variável CSS (--cat-*): muda sozinha com o tema. */
+export const COR_CATEGORIA_CSS: Record<Categoria, string> = {
+  seguranca: "var(--cat-seguranca)",
+  mobilidade: "var(--cat-mobilidade)",
+  clima: "var(--cat-clima)",
+  zeladoria: "var(--cat-zeladoria)",
+  geral: "var(--cat-geral)",
+};
+
+/** Cor da rota no mapa (e dos pontos A e B): o magenta da marca, a cor de "você", fora das categorias. */
+export const COR_ROTA = "#ff5cb8";
 
 export const CONFIANCA_ROTULO: Record<Confianca, string> = {
   oficial: "oficial",

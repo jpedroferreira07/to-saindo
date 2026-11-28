@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { OrigemDosDados } from "@/lib/api";
 import type { Evento } from "@/lib/eventos";
 import { bairroPorSlug, filtrarEventos, maisNovosPrimeiro, type Filtros } from "@/lib/filtros";
-import { COR_CATEGORIA, LISTA_TIPOS, TIPOS, type EventoTipo } from "@/lib/tipos";
+import { COR_CATEGORIA_CSS, LISTA_TIPOS, TIPOS, type EventoTipo } from "@/lib/tipos";
 import { CartaoOcorrencia } from "./CartaoOcorrencia";
 import { Icone } from "./icones";
 import { SeletorBairro } from "./SeletorBairro";
@@ -56,7 +56,7 @@ export function Feed({ eventos, agora, filtros, onFiltros, origem, carregando, t
                 type="button"
                 className="filtro"
                 aria-pressed={filtros.tipos.includes(t)}
-                style={{ ["--cor" as string]: COR_CATEGORIA[TIPOS[t].categoria] }}
+                style={{ ["--cor" as string]: COR_CATEGORIA_CSS[TIPOS[t].categoria] }}
                 onClick={() => alternarTipo(t)}
               >
                 <Icone id={t} />

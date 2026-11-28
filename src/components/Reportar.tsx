@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { enviarReporte, LIMITE_TEXTO, MIN_TEXTO, validarReporte, type ResultadoReporte } from "@/lib/api";
 import { esperaParaReportar, obterDispositivo, registrarEnvio } from "@/lib/dispositivo";
 import type { Evento } from "@/lib/eventos";
-import { COR_CATEGORIA, LISTA_TIPOS, TIPOS, type EventoTipo } from "@/lib/tipos";
+import { COR_CATEGORIA_CSS, LISTA_TIPOS, TIPOS, type EventoTipo } from "@/lib/tipos";
 import { Icone } from "./icones";
 
 export interface LocalDoReporte {
@@ -140,7 +140,7 @@ export function Reportar({ aberto, local, onFechar, onEscolherNoMapa, onPublicad
                   role="radio"
                   aria-checked={tipo === t}
                   className="tipo-opcao"
-                  style={{ ["--cor" as string]: COR_CATEGORIA[TIPOS[t].categoria] }}
+                  style={{ ["--cor" as string]: COR_CATEGORIA_CSS[TIPOS[t].categoria] }}
                   onClick={() => setTipo(t)}
                 >
                   <Icone id={t} />

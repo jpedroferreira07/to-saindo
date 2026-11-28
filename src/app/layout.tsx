@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Doto, Sora } from "next/font/google";
 import "./globals.css";
+import { SCRIPT_TEMA_INICIAL } from "@/lib/tema-script";
 
 // Doto: letreiro de LED (marca e trajeto). Sora: títulos, textos e botões.
 const doto = Doto({ subsets: ["latin", "latin-ext"], weight: "900", variable: "--fonte-led", display: "swap" });
@@ -27,15 +28,22 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#101215",
-  colorScheme: "dark",
+  // Barra do navegador na cor de fundo de cada tema (tokens.css).
+  themeColor: [
+    { media: "(prefers-color-scheme: dark)", color: "#0e1116" },
+    { media: "(prefers-color-scheme: light)", color: "#f6f5f2" },
+  ],
   width: "device-width",
   initialScale: 1,
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="pt-BR" className={`${doto.variable} ${sora.variable}`}>
+    // suppressHydrationWarning: o script abaixo escolhe o tema (data-tema) antes de o React assumir a página.
+    <html lang="pt-BR" className={`${doto.variable} ${sora.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: SCRIPT_TEMA_INICIAL }} />
+      </head>
       <body>{children}</body>
     </html>
   );

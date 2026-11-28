@@ -6,8 +6,8 @@ import type { ModoId } from "@/lib/modos";
  * É ambiente: não mostra horário nem trajeto real. Quem pede "reduzir movimento" vê a cena parada (ver globals.css).
  */
 
-const LED = "#ffb000";
-const FUNDO = "#101215";
+const LED = "#ff5cb8";
+const FUNDO = "#0e1116";
 
 /** Repete o desenho a cada `periodo` e desliza um período inteiro por volta: dá o efeito de cenário passando. */
 function Rola({ periodo, duracao, y = 0, children }: { periodo: number; duracao: number; y?: number; children: ReactNode }) {
@@ -214,7 +214,7 @@ function Vlt() {
     <>
       <Rola periodo={150} duracao={20}>
         <rect x="0" y="36" width="120" height="62" fill="#1b2027" />
-        <path d="M14 98V74a10 10 0 0 1 20 0v24M50 98V74a10 10 0 0 1 20 0v24M86 98V74a10 10 0 0 1 20 0v24" fill="#101215" />
+        <path d="M14 98V74a10 10 0 0 1 20 0v24M50 98V74a10 10 0 0 1 20 0v24M86 98V74a10 10 0 0 1 20 0v24" fill="#0e1116" />
         <rect x="0" y="36" width="120" height="3" fill="#2a2f36" />
       </Rola>
       <rect x="0" y="21" width="400" height="2" fill="#5a606b" />
