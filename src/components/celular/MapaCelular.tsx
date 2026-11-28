@@ -48,6 +48,8 @@ interface Props {
   usuario: LatLng | null;
   /** Alfinete fixo no centro para escolher o local do reporte. */
   escolhendo: boolean;
+  /** Avisa o centro do mapa quando ele para de se mexer (usado para mostrar a rua do alfinete). */
+  onCentro?: (c: LatLng) => void;
   onErro: () => void;
   ref?: Ref<MapaCelularHandle>;
 }
@@ -91,16 +93,18 @@ async function criarBalao(tipo: EventoTipo, relato: boolean, tema: 0 | 1): Promi
 }
 
 /** Mapa do app de celular: visto de cima, limitado ao Rio, com balões por tipo, grupos, rota e "você" em magenta. */
-export function MapaCelular({ eventos, selecionadoId, onSelecionar, voo, rota, usuario, escolhendo, onErro, ref }: Props) {
+export function MapaCelular({ eventos, selecionadoId, onSelecionar, voo, rota, usuario, escolhendo, onCentro, onErro, ref }: Props) {
   const caixa = useRef<HTMLDivElement>(null);
   const mapa = useRef<MapaGL | null>(null);
   const [pronto, setPronto] = useState(false);
   const aoSelecionar = useRef(onSelecionar);
   const aoErro = useRef(onErro);
+  const aoCentrar = useRef(onCentro);
   const escolhendoAgora = useRef(escolhendo);
   useEffect(() => {
     aoSelecionar.current = onSelecionar;
     aoErro.current = onErro;
+    aoCentrar.current = onCentro;
     escolhendoAgora.current = escolhendo;
   });
 
@@ -188,7 +192,13 @@ export function MapaCelular({ eventos, selecionadoId, onSelecionar, voo, rota, u
           type: "symbol",
           source: "ocorrencias",
           filter: ["!", ["has", "point_count"]],
-          layout: { "icon-image": ["get", "icone"], "icon-anchor": "bottom", "icon-allow-overlap": true },
+          // A ponta da gota fica 2 px acima da borda da imagem: o offset leva a ponta exatamente ao ponto da ocorrência.
+          layout: { "icon-image": ["get", "icone"], "icon-anchor": "bottom", "icon-offset": [0, 2], "icon-allow-overlap": true },
+        });
+        m.on("moveend", () => {
+          if (!escolhendoAgora.current) return;
+          const c = m.getCenter();
+          aoCentrar.current?.([c.lat, c.lng]);
         });
         m.on("click", "grupos", async (e: MapMouseEvent & { features?: MapGeoJSONFeature[] }) => {
           const f = e.features?.[0];
@@ -252,6 +262,13 @@ export function MapaCelular({ eventos, selecionadoId, onSelecionar, voo, rota, u
       }
     });
   }, [selecionadoId, pronto]);
+
+  // Ao abrir o modo "escolher local", já informa o centro para a rua aparecer antes de a pessoa mexer no mapa.
+  useEffect(() => {
+    if (!escolhendo || !pronto || !mapa.current) return;
+    const c = mapa.current.getCenter();
+    aoCentrar.current?.([c.lat, c.lng]);
+  }, [escolhendo, pronto]);
 
   useEffect(() => {
     if (!pronto || !mapa.current || !voo) return;

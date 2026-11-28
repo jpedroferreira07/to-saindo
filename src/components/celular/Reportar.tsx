@@ -1,16 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import { enviarReporte, LIMITE_TEXTO, resolverBairroMaisPerto, validarReporte, type ResultadoReporte } from "@/lib/api";
+import { enviarReporte, LIMITE_TEXTO, validarReporte, type ResultadoReporte } from "@/lib/api";
 import { esperaParaReportar, obterDispositivo, registrarEnvio } from "@/lib/dispositivo";
 import type { Evento } from "@/lib/eventos";
 import { dentroDoRio, type LatLng } from "@/lib/geo";
 import { LISTA_TIPOS, TIPOS, type EventoTipo } from "@/lib/tipos";
+import { descricaoDoLocal, type EstadoEndereco } from "@/lib/useEnderecoDoPonto";
 import { Icone } from "../icones";
 import { IconeDoTipo, Selo } from "./Cartao";
 
 interface Props {
   local: LatLng | null;
+  /** Rua e bairro do `local`, já resolvidos pela tela. */
+  endereco: EstadoEndereco;
   onFechar: () => void;
   onAjustarNoMapa: () => void;
   onUsarLocalizacao: () => void;
@@ -19,7 +22,7 @@ interface Props {
 }
 
 /** Reportar: tipo (opcional), local, descrição curta e a resposta da triagem da IA (publicado, juntado ou recusado). */
-export function Reportar({ local, onFechar, onAjustarNoMapa, onUsarLocalizacao, onPublicado, onVerNoMapa }: Props) {
+export function Reportar({ local, endereco, onFechar, onAjustarNoMapa, onUsarLocalizacao, onPublicado, onVerNoMapa }: Props) {
   const [tipo, setTipo] = useState<EventoTipo | null>(null);
   const [texto, setTexto] = useState("");
   const [enviando, setEnviando] = useState(false);
@@ -45,7 +48,14 @@ export function Reportar({ local, onFechar, onAjustarNoMapa, onUsarLocalizacao, 
     }
     setEnviando(true);
     try {
-      const r = await enviarReporte({ texto, tipo: tipo ?? undefined, lat: local[0], lng: local[1], dispositivo: obterDispositivo() });
+      const r = await enviarReporte({
+        texto,
+        tipo: tipo ?? undefined,
+        lat: local[0],
+        lng: local[1],
+        dispositivo: obterDispositivo(),
+        endereco: endereco.endereco ?? undefined,
+      });
       registrarEnvio();
       setResultado(r.dados);
       if (r.dados.evento && r.dados.decisao !== "recusar") onPublicado(r.dados.evento, r.origem);
@@ -76,7 +86,7 @@ export function Reportar({ local, onFechar, onAjustarNoMapa, onUsarLocalizacao, 
           {evento && resultado.decisao !== "recusar" && (
             <>
               <p className="cel-apoio">
-                {TIPOS[evento.tipo].rotulo} · {evento.bairro}
+                {evento.titulo} · {evento.bairro}
                 {resultado.decisao === "publicar" ? " · vira confirmado quando outra pessoa reportar a mesma coisa." : ""}
               </p>
               <Selo confianca={evento.confianca} />
@@ -131,7 +141,7 @@ export function Reportar({ local, onFechar, onAjustarNoMapa, onUsarLocalizacao, 
         <p className="cel-rotulo">Onde?</p>
         <div className={fora ? "cel-local cel-local--fora" : "cel-local"}>
           <Icone id="pin" />
-          <span>{local ? (fora ? "Fora da cidade do Rio" : `Perto de ${resolverBairroMaisPerto(local[0], local[1])}`) : "Escolha o local"}</span>
+          <span aria-live="polite">{local ? descricaoDoLocal(endereco, fora) : "Escolha o local"}</span>
         </div>
         <div className="cel-linha-botoes">
           <button type="button" className="cel-pilula" onClick={onAjustarNoMapa}>

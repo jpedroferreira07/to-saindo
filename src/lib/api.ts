@@ -186,12 +186,52 @@ export async function calcularRota(
 
 /* ---------- Reportes ---------- */
 
+/** Rua e bairro do ponto, vindos da busca reversa. */
+export interface EnderecoDoPonto {
+  rua?: string;
+  bairro?: string;
+}
+
 export interface NovoReporte {
   texto: string;
   tipo?: EventoTipo;
   lat: number;
   lng: number;
   dispositivo: string;
+  /** Endereço do ponto, quando já foi resolvido na tela (o servidor pode gravar junto). */
+  endereco?: EnderecoDoPonto;
+}
+
+const esquemaEndereco = z
+  .object({ rua: z.string().max(120).optional(), bairro: z.string().max(80).optional() })
+  .nullable();
+
+/** Rua e bairro de um ponto do mapa. Devolve `null` se não achar, se estiver fora do Rio ou se o serviço estiver fora do ar. */
+export async function enderecoDoPonto(lat: number, lng: number): Promise<EnderecoDoPonto | null> {
+  if (!dentroDoRio(lat, lng)) return null;
+  try {
+    return esquemaEndereco.parse(await pedir(`/api/geocodificar?lat=${lat.toFixed(6)}&lng=${lng.toFixed(6)}`));
+  } catch {
+    return null;
+  }
+}
+
+const PREPOSICAO_FEMININA = /^(rua|avenida|av\.?|travessa|estrada|ladeira|praça|alameda|ponte|rodovia|via|linha)\b/i;
+const PREPOSICAO_MASCULINA = /^(largo|beco|túnel|tunel|viaduto|elevado|caminho|parque|aterro|campo)\b/i;
+
+/** Rótulos que já trazem lugar ("Buraco na pista") ou sobram ("registrado") viram nome curto quando a rua entra no título. */
+const NOME_CURTO: Partial<Record<EventoTipo, string>> = { buraco: "Buraco", tiroteio: "Tiroteio" };
+
+/**
+ * "Buraco na Rua Voluntários da Pátria". Sem rua conhecida, devolve o rótulo do tipo ("Reporte" quando é "Outro" ou não há tipo).
+ */
+export function tituloDoReporte(tipo: EventoTipo | undefined, rua?: string): string {
+  const tem = tipo !== undefined && tipo !== "outro";
+  const via = rua?.trim();
+  if (!via) return tem ? TIPOS[tipo].rotulo : "Reporte";
+  const nome = tem ? (NOME_CURTO[tipo] ?? TIPOS[tipo].rotulo) : "Reporte";
+  const prep = PREPOSICAO_FEMININA.test(via) ? "na" : PREPOSICAO_MASCULINA.test(via) ? "no" : "em";
+  return `${nome} ${prep} ${via}`.slice(0, 160);
 }
 
 export const LIMITE_TEXTO = 280;
@@ -243,8 +283,9 @@ export async function enviarReporte(r: NovoReporte, agora: Date = new Date()): P
       id: `local-${agora.getTime()}`,
       tipo,
       categoria: categoriaDo(tipo),
-      titulo: TIPOS[tipo].rotulo,
-      bairro: resolverBairroMaisPerto(r.lat, r.lng),
+      titulo: tituloDoReporte(tipo, r.endereco?.rua),
+      descricao: r.texto.trim().slice(0, 400),
+      bairro: r.endereco?.bairro ?? resolverBairroMaisPerto(r.lat, r.lng),
       lat: r.lat,
       lng: r.lng,
       inicio,

@@ -232,7 +232,8 @@
   position: absolute;
   left: 50%;
   top: 50%;
-  transform: translate(-50%, -100%);
+  /* A ponta do SVG fica 2,2 px acima da borda de baixo: o ajuste leva a ponta ao centro exato do mapa. */
+  transform: translate(-50%, calc(-100% + 2.2px));
   pointer-events: none;
   filter: drop-shadow(0 4px 8px rgb(0 0 0 / 0.35));
 }
@@ -272,6 +273,31 @@
   flex-direction: column;
   gap: 10px;
   z-index: 10;
+}
+/* Símbolo da marca ao lado da busca: no Mapa a logo aparece como no Feed. */
+.cel-topo__linha {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.cel-topo__linha .cel-busca {
+  flex: 1;
+  min-width: 0;
+}
+.cel-topo__marca {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--altura-campo);
+  height: var(--altura-campo);
+  background: var(--cor-superficie);
+  border: 1px solid var(--cor-borda);
+  border-radius: 50%;
+  box-shadow: var(--sombra-busca);
+}
+.cel-topo__marca svg {
+  width: 24px;
+  height: 28px;
 }
 .cel-painel-mapa {
   position: absolute;
@@ -317,6 +343,23 @@
 }
 .cel-barra-alfinete p {
   margin: 0 0 10px;
+}
+.cel-barra-alfinete .cel-rua {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  font: var(--texto-botao);
+}
+.cel-rua svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--cor-marca);
+}
+.cel-rua span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .cel-aviso-card {
   display: flex;
@@ -806,6 +849,10 @@
   border-radius: var(--raio-painel) var(--raio-painel) 0 0;
   overscroll-behavior: contain;
 }
+/* Com um campo em foco a lista de sugestões abre para baixo: a folha cresce para ela caber, em vez de ficar cortada. */
+.cel-folha--rota:focus-within {
+  min-height: min(54%, 500px);
+}
 @keyframes cel-sobe {
   from {
     transform: translateY(24px);
@@ -1190,38 +1237,6 @@
 .cel-estado__icone svg {
   width: 28px;
   height: 28px;
-}
-.cel-toast {
-  position: absolute;
-  left: 16px;
-  right: 16px;
-  top: calc(12px + var(--cel-topo-seguro));
-  z-index: 60;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0;
-  padding: 12px 14px;
-  background: var(--cor-superficie);
-  border: 1px solid var(--cor-borda);
-  border-radius: var(--raio-campo);
-  box-shadow: var(--sombra-flutuante);
-  font: var(--texto-botao);
-  animation: cel-sobe var(--dur-entrada) var(--curva-saida);
-}
-.cel-toast__icone {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  flex: none;
-  border-radius: 50%;
-  background: var(--cor-marca);
-  color: var(--cor-sobre-marca);
-}
-.cel-toast__icone svg {
-  width: 16px;
-  height: 16px;
 }
 
 /* ---------- Abertura (uma vez por visita) ---------- */

@@ -1,17 +1,38 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { dentroDoLimite, ipDe } from "@/lib/servidor/limite-taxa";
-import { buscarEndereco } from "@/lib/servidor/nominatim";
+import { buscarEndereco, enderecoDoPonto } from "@/lib/servidor/nominatim";
 
-/** GET /api/geocodificar?q= — endereços e lugares dentro do Rio (docs/PLANO-APP.md, seção 9). */
-const esquema = z.object({ q: z.string().trim().min(2).max(120) });
+/**
+ * GET /api/geocodificar — endereços e lugares dentro do Rio (docs/PLANO-APP.md, seção 9).
+ *  ?q=texto        busca por texto (lista de lugares)
+ *  ?lat=&lng=      busca reversa: rua e bairro do ponto (objeto, ou null fora do Rio)
+ */
+const esquemaTexto = z.object({ q: z.string().trim().min(2).max(120) });
+const esquemaPonto = z.object({ lat: z.coerce.number().min(-90).max(90), lng: z.coerce.number().min(-180).max(180) });
 
 export async function GET(request: Request) {
-  const entrada = esquema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
-  if (!entrada.success) return NextResponse.json({ erro: "Informe de 2 a 120 caracteres em q." }, { status: 400 });
+  const params = Object.fromEntries(new URL(request.url).searchParams);
+  const reverso = "lat" in params || "lng" in params;
+
   if (!dentroDoLimite(`geo:${ipDe(request)}`, 30, 60_000)) {
     return NextResponse.json({ erro: "Muitas buscas seguidas. Tente de novo em instantes." }, { status: 429 });
   }
+
+  if (reverso) {
+    const ponto = esquemaPonto.safeParse(params);
+    if (!ponto.success) return NextResponse.json({ erro: "Informe lat e lng válidos." }, { status: 400 });
+    try {
+      const endereco = await enderecoDoPonto(ponto.data.lat, ponto.data.lng);
+      return NextResponse.json(endereco, { headers: { "Cache-Control": "private, max-age=300" } });
+    } catch (erro) {
+      console.error("[api/geocodificar:reverso]", erro);
+      return NextResponse.json({ erro: "A busca de endereços está fora do ar agora." }, { status: 502 });
+    }
+  }
+
+  const entrada = esquemaTexto.safeParse(params);
+  if (!entrada.success) return NextResponse.json({ erro: "Informe de 2 a 120 caracteres em q." }, { status: 400 });
   try {
     const lugares = await buscarEndereco(entrada.data.q);
     return NextResponse.json(lugares, { headers: { "Cache-Control": "private, max-age=300" } });

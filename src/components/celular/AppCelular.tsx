@@ -8,6 +8,7 @@ import type { Evento } from "@/lib/eventos";
 import { bairroPorSlug, filtrarEventos, maisNovosPrimeiro, slugDoBairro } from "@/lib/filtros";
 import { dentroDoRio, type LatLng } from "@/lib/geo";
 import { LISTA_TIPOS, TIPOS, type EventoTipo } from "@/lib/tipos";
+import { descricaoDoLocal, useEnderecoDoPonto } from "@/lib/useEnderecoDoPonto";
 import { useOcorrencias } from "@/lib/useOcorrencias";
 import { Icone } from "../icones";
 import { Abertura } from "./Abertura";
@@ -32,7 +33,6 @@ const MapaCelular = dynamic(() => import("./MapaCelular").then((m) => m.MapaCelu
 
 type Aba = "mapa" | "feed";
 type Folha = null | "reportar" | "rota";
-
 /** App de celular do Tô saindo (PWA): Mapa e Feed, Reportar, Como chegar e o detalhe da ocorrência. */
 export function AppCelular() {
   const dados = useOcorrencias();
@@ -44,12 +44,12 @@ export function AppCelular() {
   const [folha, setFolha] = useState<Folha>(null);
   const [escolhendoLocal, setEscolhendoLocal] = useState(false);
   const [localReporte, setLocalReporte] = useState<LatLng | null>(null);
+  const [centroAlfinete, setCentroAlfinete] = useState<LatLng | null>(null);
   const [rota, setRota] = useState<Rota | null>(null);
   const [usuario, setUsuario] = useState<LatLng | null>(null);
   const [voo, setVoo] = useState<Voo | null>(null);
   const [mapaFalhou, setMapaFalhou] = useState(false);
   const [aviso, setAviso] = useState<{ titulo: string; texto: string } | null>(null);
-  const [toast, setToast] = useState("");
   const [vistos, setVistos] = useState<ReadonlySet<string> | null>(null);
   const mapa = useRef<MapaCelularHandle>(null);
   const seqVoo = useRef(0);
@@ -60,6 +60,10 @@ export function AppCelular() {
   const bairroAtual = bairroPorSlug(bairro);
   const selecionado = dados.eventos.find((e) => e.id === selecionadoId) ?? null;
   const detalhe = dados.eventos.find((e) => e.id === detalheId) ?? null;
+  // Enquanto a pessoa arrasta o alfinete vale o centro do mapa; depois, o local já escolhido.
+  const pontoDoReporte = escolhendoLocal ? (centroAlfinete ?? localReporte) : localReporte;
+  const enderecoDoReporte = useEnderecoDoPonto(pontoDoReporte);
+  const alfineteFora = escolhendoLocal && centroAlfinete !== null && !dentroDoRio(centroAlfinete[0], centroAlfinete[1]);
 
   // Alertas novos: o que chegou depois que a pessoa abriu o Feed (a lista não pula enquanto ela lê).
   const novos = vistos ? filtrados.filter((e) => !vistos.has(e.id)).length : 0;
@@ -126,13 +130,18 @@ export function AppCelular() {
     setFolha(null);
     setAba("mapa");
     setSelecionadoId(e.id);
-    voar(e.lat, e.lng, 16);
+    voar(e.lat, e.lng, 17);
   }
 
   function abrirReporte() {
     if (!localReporte) {
       const ponto = usuario ?? (bairroAtual ? ([bairroAtual.lat, bairroAtual.lng] as const) : null);
       if (ponto) setLocalReporte(ponto);
+      else {
+        // Sem localização nem bairro: a pessoa coloca o alfinete primeiro, em vez de abrir a folha sem local.
+        ajustarNoMapa();
+        return;
+      }
     }
     setFolha("reportar");
   }
@@ -160,12 +169,17 @@ export function AppCelular() {
     if (origem === "exemplo") dados.adicionarLocal(e);
     else void dados.recarregar();
     setLocalReporte(null);
-    setToast("Publicado como não confirmado. Obrigado!");
-    window.setTimeout(() => setToast(""), 4000);
   }
 
   const resumo = `${filtrados.length} ${filtrados.length === 1 ? "ocorrência ativa" : "ocorrências ativas"}${bairroAtual ? ` em ${bairroAtual.nome}` : " no Rio"}`;
   const semServidor = dados.origem === "exemplo" && !dados.carregando;
+
+  const botaoReportar = (
+    <button type="button" className="cel-fab" onClick={abrirReporte}>
+      <Icone id="mais" />
+      Reportar
+    </button>
+  );
 
   const seletorBairro = (
     <label className="cel-seletor">
@@ -179,13 +193,6 @@ export function AppCelular() {
         ))}
       </select>
     </label>
-  );
-
-  const botaoReportar = (
-    <button type="button" className="cel-fab" onClick={abrirReporte}>
-      <Icone id="mais" />
-      Reportar
-    </button>
   );
 
   return (
@@ -215,13 +222,19 @@ export function AppCelular() {
             rota={rota}
             usuario={usuario}
             escolhendo={escolhendoLocal}
+            onCentro={setCentroAlfinete}
             onErro={() => setMapaFalhou(true)}
           />
         )}
 
         {!escolhendoLocal && folha !== "rota" && (
           <div className="cel-topo">
-            <Busca rotulo="Buscar bairro, endereço ou lugar" placeholder="Bairro, endereço ou lugar" onEscolher={escolherLugar} />
+            <div className="cel-topo__linha">
+              <span className="cel-topo__marca">
+                <Logotipo variante="simbolo" />
+              </span>
+              <Busca rotulo="Buscar bairro, endereço ou lugar" placeholder="Bairro, endereço ou lugar" onEscolher={escolherLugar} />
+            </div>
             <div className="cel-topo__botoes">
               {seletorBairro}
               <button type="button" className="cel-pilula" onClick={() => setFolha("rota")}>
@@ -251,8 +264,12 @@ export function AppCelular() {
         {escolhendoLocal && (
           <div className="cel-barra-alfinete" role="region" aria-label="Escolher o local do reporte">
             <p>Arraste o mapa para colocar o alfinete no local.</p>
+            <p className="cel-rua" aria-live="polite">
+              <Icone id="pin" />
+              <span>{descricaoDoLocal(enderecoDoReporte, alfineteFora)}</span>
+            </p>
             <div className="cel-linha-botoes">
-              <button type="button" className="cel-botao" onClick={usarEsteLocal}>
+              <button type="button" className="cel-botao" onClick={usarEsteLocal} disabled={alfineteFora}>
                 Usar este local
               </button>
               <button
@@ -392,6 +409,7 @@ export function AppCelular() {
           <div className="cel-veu" aria-hidden="true" onClick={() => setFolha(null)} />
           <Reportar
             local={localReporte}
+            endereco={enderecoDoReporte}
             onFechar={() => setFolha(null)}
             onAjustarNoMapa={ajustarNoMapa}
             onUsarLocalizacao={localReporteDoAparelho}
@@ -402,15 +420,6 @@ export function AppCelular() {
       )}
 
       {detalhe && <Detalhe evento={detalhe} agora={dados.agora} onVoltar={() => setDetalheId(null)} onVerNoMapa={verNoMapa} onConfirmado={() => void dados.recarregar()} />}
-
-      {toast && (
-        <p className="cel-toast" role="status">
-          <span className="cel-toast__icone">
-            <Icone id="conf-oficial" />
-          </span>
-          {toast}
-        </p>
-      )}
     </div>
   );
 }

@@ -7,6 +7,7 @@ import { dentroDoRio } from "../geo";
  * shortcut: fila e cache só em memória, por instância do servidor; trocar por Redis/Upstash se o tráfego crescer.
  */
 const URL_BASE = "https://nominatim.openstreetmap.org/search";
+const URL_REVERSO = "https://nominatim.openstreetmap.org/reverse";
 const USER_AGENT = "to-saindo/0.1 (hackathon Builders Day 2026)";
 const INTERVALO_MS = 1100;
 const VALIDADE_CACHE_MS = 60 * 60_000;
@@ -107,4 +108,68 @@ export async function buscarEndereco(consulta: string, limite = 5): Promise<Ende
   if (cache.size >= MAX_CACHE) cache.delete(cache.keys().next().value as string);
   cache.set(chave, { em: Date.now(), dados: resultado });
   return resultado;
+}
+
+/** Rua e bairro de um ponto. `rua` vem vazio quando o ponto não cai em nenhuma via mapeada. */
+export interface EnderecoDoPonto {
+  rua?: string;
+  bairro?: string;
+}
+
+const esquemaReverso = z.object({
+  address: z
+    .object({
+      road: z.string().optional(),
+      pedestrian: z.string().optional(),
+      footway: z.string().optional(),
+      cycleway: z.string().optional(),
+      path: z.string().optional(),
+      suburb: z.string().optional(),
+      neighbourhood: z.string().optional(),
+      city_district: z.string().optional(),
+      city: z.string().optional(),
+      municipality: z.string().optional(),
+      town: z.string().optional(),
+    })
+    .partial()
+    .optional(),
+});
+
+const cacheReverso = new Map<string, { em: number; dados: EnderecoDoPonto | null }>();
+
+/**
+ * Procura a rua do ponto (busca reversa). Devolve `null` se o ponto não é da cidade do Rio.
+ * A chave de cache arredonda para ~11 m (4 casas), para o alfinete parado não repetir a chamada.
+ */
+export async function enderecoDoPonto(lat: number, lng: number): Promise<EnderecoDoPonto | null> {
+  if (!dentroDoRio(lat, lng)) return null;
+  const chave = `${lat.toFixed(4)}|${lng.toFixed(4)}`;
+  const guardado = cacheReverso.get(chave);
+  if (guardado && Date.now() - guardado.em < VALIDADE_CACHE_MS) return guardado.dados;
+
+  const params = new URLSearchParams({ format: "jsonv2", lat: String(lat), lon: String(lng), zoom: "18", addressdetails: "1" });
+  const bruto = await naFila(async () => {
+    const r = await fetch(`${URL_REVERSO}?${params}`, {
+      headers: { "User-Agent": USER_AGENT, Accept: "application/json", "Accept-Language": "pt-BR" },
+      signal: AbortSignal.timeout(TEMPO_MS),
+      cache: "no-store",
+    });
+    if (!r.ok) throw new Error(`Nominatim respondeu HTTP ${r.status}`);
+    return esquemaReverso.parse(await r.json());
+  });
+
+  const a = bruto.address;
+  const cidade = a?.city ?? a?.municipality ?? a?.town ?? "";
+  // Ponto na divisa pode cair em Niterói, Duque de Caxias etc.: só vale a cidade do Rio.
+  const dados: EnderecoDoPonto | null =
+    cidade && cidade !== "Rio de Janeiro"
+      ? null
+      : {
+          rua: (a?.road ?? a?.pedestrian ?? a?.footway ?? a?.cycleway ?? a?.path)?.slice(0, 120),
+          bairro: (a?.suburb ?? a?.neighbourhood ?? a?.city_district)?.slice(0, 80),
+        };
+
+  if (cacheReverso.size >= MAX_CACHE) cacheReverso.delete(cacheReverso.keys().next().value as string);
+  cacheReverso.set(chave, { em: Date.now(), dados });
+  return dados;
 }
