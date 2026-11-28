@@ -271,38 +271,6 @@ textarea {
   overflow: hidden;
   padding: clamp(40px, 7vw, 88px) 0 clamp(40px, 6vw, 72px);
 }
-.bv-hero__rota {
-  position: absolute;
-  right: -30px;
-  top: -80px;
-  width: min(640px, 70vw);
-  opacity: 0.55;
-  pointer-events: none;
-}
-.bv-hero__rota-fundo {
-  fill: none;
-  stroke: color-mix(in srgb, var(--cor-marca) 14%, transparent);
-  stroke-width: 16;
-  stroke-linecap: round;
-}
-.bv-hero__rota-linha {
-  fill: none;
-  stroke: var(--rota);
-  stroke-width: 4;
-  stroke-linecap: round;
-  stroke-dasharray: 2 14;
-  animation: rota-corre 2.4s linear infinite;
-}
-.bv-hero__ponto {
-  fill: var(--fundo);
-  stroke: var(--led);
-  stroke-width: 4;
-}
-@keyframes rota-corre {
-  to {
-    stroke-dashoffset: -32;
-  }
-}
 .bv-hero__grade {
   position: relative;
   display: grid;
@@ -981,9 +949,6 @@ textarea {
   .bv-hero__acoes .botao {
     display: none;
   }
-  .bv-hero__rota {
-    opacity: 0.3;
-  }
   .boasvindas {
     padding-bottom: 76px;
   }
@@ -1016,7 +981,6 @@ textarea {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .bv-hero__rota-linha,
   .bv-selo__ponto,
   .radar__anel,
   .ticker__faixa {
@@ -1544,7 +1508,6 @@ textarea {
 }
 
 /* Só as animações em repetição pausam fora da tela (as de entrada seguem o seu curso). */
-.parado-fora .bv-hero__rota-linha,
 .parado-fora .bv-selo__ponto,
 .parado-fora .radar__anel,
 .parado-fora .ticker__faixa,

@@ -11,7 +11,6 @@ import type { MinhaRegiao } from "@/lib/useMinhaRegiao";
 import type { IconeId } from "@/lib/icones-dados";
 import { categoriaDo, COR_CATEGORIA, ROTULO_CATEGORIA, TIPOS, type Categoria, type Confianca, type EventoTipo } from "@/lib/tipos";
 import { CartaoOcorrencia } from "./CartaoOcorrencia";
-import { VeiculoNoSvg } from "./Veiculo";
 import { Logotipo } from "./celular/Logotipo";
 import { AparelhoDemo } from "./AparelhoDemo";
 import { Icone, IconeConfianca } from "./icones";
@@ -308,8 +307,6 @@ function Contador({ valor }: { valor: number }) {
   return <span key={valor} ref={ref} />;
 }
 
-const VOLTA_DA_ROTA_S = 10;
-
 /** Ônibus de perfil, desenhado em traços simples (vira o "personagem" das animações). */
 export function CorpoOnibus() {
   return (
@@ -378,8 +375,6 @@ interface Props {
 /** Primeira tela: o mapa só carrega depois que a pessoa escolhe entrar. */
 export function Boasvindas({ bairro, onBairro, onEntrar, onBairroRapido, eventos, agora, onVerNoMapa, modo, onModo, localizacao, onAbrirConta, carregando, exemplo }: Props) {
   const [tema, alternarTema] = useTema();
-  // O veículo da rota do topo troca a cada volta: carro, moto, bike, ônibus, metrô, VLT, trem e barca, em sequência.
-  const [meioDaRota, setMeioDaRota] = useState(0);
   const noSubsolo = modo === "metro";
   // Carregamento preguiçoso: a imagem do subsolo só é baixada quando alguém passa o mouse no metrô, escolhe o metrô ou com o navegador ocioso.
   const [subsoloPronto, setSubsoloPronto] = useState(false);
@@ -426,11 +421,6 @@ export function Boasvindas({ bairro, onBairro, onEntrar, onBairroRapido, eventos
   const meuBairro = regiaoLocal?.situacao === "dentro" ? regiaoLocal.bairro.nome : null;
 
   const raiz = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const t = window.setInterval(() => setMeioDaRota((i) => (i + 1) % MODOS.length), VOLTA_DA_ROTA_S * 1000);
-    return () => window.clearInterval(t);
-  }, []);
   // Botão "voltar ao topo": aparece depois de rolar uma tela e meia.
   const [mostrarTopo, setMostrarTopo] = useState(false);
   useEffect(() => {
@@ -569,20 +559,6 @@ export function Boasvindas({ bairro, onBairro, onEntrar, onBairroRapido, eventos
 
       <main id="conteudo">
         <section className="bv-hero" aria-labelledby="bv-titulo">
-          <svg className="bv-hero__rota" viewBox="0 0 600 420" aria-hidden="true" focusable="false">
-            <path className="bv-hero__rota-fundo" d="M30 360 C 150 330, 170 190, 290 210 S 430 330, 520 120" />
-            <path id="bv-rota" className="bv-hero__rota-linha" d="M30 360 C 150 330, 170 190, 290 210 S 430 330, 520 120" />
-            <circle cx="30" cy="360" r="13" className="bv-hero__ponto" />
-            <circle cx="520" cy="120" r="13" className="bv-hero__ponto" />
-            {!reduzido && (
-              <g key={meioDaRota}>
-                <animateMotion dur={`${VOLTA_DA_ROTA_S}s`} repeatCount="indefinite">
-                  <mpath href="#bv-rota" />
-                </animateMotion>
-                <VeiculoNoSvg modo={MODOS[meioDaRota].id} escala={0.75} />
-              </g>
-            )}
-          </svg>
           <div className="bv-container bv-hero__grade">
             <div className="bv-hero__texto">
               <p className="bv-selo">
