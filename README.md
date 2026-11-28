@@ -8,8 +8,8 @@ Mapa colaborativo do Rio de Janeiro que mostra o que está acontecendo em cada b
 
 ## Time
 
-- **Nome do time:** Tô saindo
-- **Integrantes:** Bernardo Paes Nemirovsky Borges, João Pedro Afonso Ferreira e Bernardo Ribeiro Eliziario
+- **Nome do time:** 3 Builders
+- **Integrantes:** Bernardo Paes Nemirovsky Borges, João Pedro Ferreira Afonso e Bernardo Ribeiro Eliziario
 - **Trilha:** Aberta
 - **Evento:** Builders Day Rio, 28/11/2026
 
@@ -185,9 +185,9 @@ docs/               plano, fontes de dados, Fogo Cruzado, direção visual
 - [docs/FOGOCRUZADO.md](docs/FOGOCRUZADO.md): como a API de tiroteios entra no projeto.
 - [docs/EVENTOS-EXEMPLO.md](docs/EVENTOS-EXEMPLO.md): eventos fictícios da demo, sempre marcados como exemplo.
 
-## Vídeo demo
+## Vídeo de apresentação 
 
-Opcional (até 60 segundos), feito com Remotion. Link: [LINK DO VÍDEO]
+Link: [LINK DO VÍDEO]
 
 ## Atribuições
 
