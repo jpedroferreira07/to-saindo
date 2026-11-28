@@ -2,6 +2,8 @@
 
 > **Leia este arquivo inteiro antes de escrever qualquer código.** Ele substitui o plano anterior (avisos por WhatsApp/Telegram e cena 3D). Quando este arquivo e outro documento de `docs/` discordarem, **este vale**. `docs/FONTES.md` continua valendo para as URLs e os testes das fontes.
 
+> **Versão 3.1 (28/11, 12h35):** entrou a **rotina diária Casa → Trabalho** com conta (e-mail e senha), rotas padrão, agente que decide horário e caminho e **notificação push**. O agente roda pelo **PiAgent com a assinatura do Claude** (decisão do time). Tudo isso está na **seção 14**, que vale mais que as seções anteriores onde houver conflito.
+
 ---
 
 ## 1. O que mudou (depois da conversa com o mentor)
@@ -43,7 +45,7 @@ Um mapa colaborativo do Rio que mostra, em tempo real, o que está acontecendo e
 4. Modo de transporte na navegação (carro, bike, a pé).
 
 ### Fora de hoje (decidido)
-Login e cadastro, foto no reporte, WhatsApp e Telegram, app nativo, mapa de calor, painel da Secretaria, notificação push.
+Foto no reporte, WhatsApp e Telegram, app nativo, mapa de calor, painel da Secretaria, CPF. (Login e notificação push **entraram** na versão 3.1: ver seção 14.)
 
 ---
 
@@ -272,3 +274,69 @@ São 3 pessoas, cada uma com seu assistente de IA. Cada pessoa só mexe nas past
 - [ ] RLS ligado e nenhuma chave no navegador ou no Git
 - [ ] Lint, typecheck, testes e build limpos
 - [ ] Deploy na Vercel e README com prints e atribuições
+
+---
+
+## 14. Rotina diária: conta, rotas padrão e aviso de saída (versão 3.1)
+
+### 14.1 O que é
+A pessoa cria uma conta, informa onde mora e cadastra rotas padrão (ex.: **Casa → Trabalho, chegar às 8h, de segunda a sexta**). Todo dia, antes do horário, **o agente analisa o trajeto** (tempo da rota, ocorrências ativas no caminho, chuva) e manda uma **notificação push**: a hora de sair, qual caminho pegar e um resumo curto do porquê.
+
+Exemplo: *"Saia às 7h05 pela Linha Amarela. A Av. Brasil tem acidente registrado às 6h40 perto de Bonsucesso (G1) e chuva moderada na Penha (Alerta Rio, 6h50). A Linha Amarela leva 38 min sem trânsito; deixei 15 min de folga."*
+
+### 14.2 Cadastro e conta
+- **Conta: e-mail e senha pelo Supabase Auth.** A senha nunca passa pelo nosso código nem fica nas nossas tabelas (o Supabase guarda só o hash). Para a demo: desligar a confirmação por e-mail em Authentication → Providers → Email, ou usar contas criadas antes.
+- **Perfil (onboarding em conversa com o agente, depois do cadastro):** nome, CEP e complemento/número da moradia. O CEP vira endereço pelo **ViaCEP** (`https://viacep.com.br/ws/<cep>/json/`, sem chave) e o endereço vira coordenada pelo `/api/geocodificar` (Nominatim). Fora da cidade do Rio: avisar e não salvar.
+- **Não pedir CPF** (decidido). Nada de documento, cartão ou dado de saúde.
+- **Rotas padrão** são criadas dentro do app: nome, origem (Casa ou outro endereço), destino, **hora de chegada**, dias da semana e meio (carro, moto, bike, a pé). A primeira, Casa → Trabalho, é sugerida no fim do onboarding.
+- LGPD: tela curta de privacidade (o que guardamos e por quê) e **"Apagar minha conta"**, que remove perfil, rotas, inscrições de push e a conta no Auth.
+
+### 14.3 Agente (PiAgent com a assinatura do Claude)
+- **Decisão do time:** o agente do app roda pelo **PiAgent usando a assinatura do Claude**. Riscos aceitos e que todo mundo precisa conhecer: a assinatura é para uso pessoal, então esse uso pode contrariar os termos da Anthropic e ser bloqueado; o login da assinatura **não roda na Vercel**. Por isso o agente roda num **worker numa máquina do time**, ligada durante a demo, e **não** dentro das rotas da Vercel.
+- **Plano B obrigatório:** se o PiAgent falhar ou for bloqueado, o worker monta o aviso por regra fixa (rota mais rápida que evita ocorrências de severidade 2+ num raio de 500 m, com folga fixa) e o texto vem de um modelo pronto. O push sai do mesmo jeito.
+- **Ferramentas do agente** (o worker as expõe ao PiAgent): `rotas_do_usuario(user_id)`, `calcular_rota(origem, destino, modo, evitar?)` (ORS com `avoid_polygons`), `ocorrencias_no_caminho(geometria, raio_m)`, `chuva_no_caminho(geometria)`, `salvar_recomendacao(...)`.
+- **Saída validada com zod:**
+```json
+{
+  "rota_id": "uuid",
+  "sair_as": "2026-11-29T07:05:00-03:00",
+  "caminho": "Linha Amarela",
+  "duracao_min": 38,
+  "folga_min": 15,
+  "resumo": "até 280 caracteres, citando fonte e horário de cada ocorrência",
+  "ocorrencias_consideradas": ["uuid", "uuid"]
+}
+```
+- Regras de texto: as mesmas da seção 7 e da seção 11 (fonte, horário e confiança em tudo; nunca "bairro perigoso"; sem dado, dizer que não tem). O tempo do ORS é **sem trânsito em tempo real**: dizer isso e por isso somar folga.
+
+### 14.4 Quando roda e como avisa
+- O worker roda **a cada 5 min**. Para cada rota ativa do dia, quando faltam **60 min** para o horário estimado de saída, gera a recomendação (uma por rota por dia). Se uma ocorrência nova de severidade 2+ cair no caminho depois disso, **reavalia uma vez** e manda "Mudou: ...".
+- **Push (obrigatório):** Web Push com chaves VAPID (biblioteca `web-push`) + service worker em `public/sw.js`. O app pede permissão **só depois** que a pessoa cria a primeira rota (nunca na abertura). No iPhone o push só funciona com o app instalado na tela inicial (PWA): o app precisa de `manifest.webmanifest` e de uma dica "Adicionar à tela inicial". Na demo, usar um Android.
+- Ao abrir o app, o cartão **"Seu trajeto de hoje"** mostra a mesma recomendação (alternativa para quem negou o push e para acessibilidade).
+
+### 14.5 Tabelas novas (Supabase, todas com RLS: cada pessoa só vê e altera o que é dela, via `auth.uid()`)
+- **profiles**: `user_id` (= `auth.users.id`), `nome`, `cep`, `complemento`, `endereco`, `casa_lat`, `casa_lng`, `criado_em`.
+- **routes**: `id`, `user_id`, `nome`, `origem_nome`, `origem_lat`, `origem_lng`, `destino_nome`, `destino_lat`, `destino_lng`, `chegada` (hora), `dias` (array 0 a 6), `modo`, `ativa`, `criado_em`.
+- **push_subscriptions**: `id`, `user_id`, `endpoint` (único), `p256dh`, `auth`, `criado_em`.
+- **recommendations**: `id`, `route_id`, `user_id`, `dia` (date), `sair_as`, `caminho`, `duracao_min`, `folga_min`, `resumo`, `ocorrencias` (uuid[]), `gerada_por` (`agente` | `regra`), `enviada_em`, `criado_em`; único em `(route_id, dia, versao)`.
+- O worker usa a chave secreta (service_role) e roda fora do navegador.
+
+### 14.6 Rotas de API novas
+| Rota | Quem chama | O que faz |
+|---|---|---|
+| `GET /api/cep/:cep` | app | Proxy do ViaCEP com validação (8 dígitos) e checagem de "Rio de Janeiro" |
+| `POST /api/push/inscrever` | app (logado) | Salva a inscrição de push do aparelho |
+| `DELETE /api/push/inscrever` | app (logado) | Remove a inscrição |
+| `DELETE /api/conta` | app (logado) | Apaga perfil, rotas, inscrições e a conta |
+Perfil e rotas são lidos e gravados direto pelo app com o cliente do Supabase logado (o RLS protege). Variáveis novas no `.env.example`: `VAPID_PUBLIC_KEY` (também como `NEXT_PUBLIC_VAPID_PUBLIC_KEY`), `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`.
+
+### 14.7 Ordem e corte
+1. Auth + perfil com CEP + rota padrão (app).
+2. Worker com o plano B por regra + push funcionando de ponta a ponta.
+3. PiAgent no worker substituindo a regra (resumo explicativo).
+4. Reavaliação quando surge ocorrência nova.
+
+**Corte às 15:00:** sem o passo 2 pronto, a demo mostra o cartão "Seu trajeto de hoje" no app e o push vira próximo passo. O passo 3 é o que mais pesa na nota do fluxo agêntico: priorizar logo depois do 2.
+
+### 14.8 Demo (acrescentar ao roteiro da seção 12)
+Criar a conta no celular do jurado → onboarding em conversa (nome, CEP, complemento) → rota Casa → Trabalho chegando às 8h → forçar a execução do worker → **o celular vibra** com "Saia às 7h05 pela Linha Amarela, porque..." → abrir e ver o cartão com as ocorrências consideradas no mapa.
