@@ -144,16 +144,23 @@ export function App() {
   /* ---- Perto de mim: a região da pessoa, em tempo real, filtra o mapa e o feed (também alimenta o "Para você" da tela inicial) ---- */
   const local = useMinhaRegiao();
   const slugDaRegiao = local.regiao?.situacao === "dentro" ? local.regiao.slug : local.regiao ? null : undefined;
+  // O voo lê sempre a versão mais nova de voarParaBairro (que muda a cada recarga das ocorrências) sem ser motivo para voar de novo.
+  const voarParaBairroAtual = useRef(voarParaBairro);
+  useEffect(() => {
+    voarParaBairroAtual.current = voarParaBairro;
+  });
+  // O voo espera a primeira carga das ocorrências: assim ele já enquadra os avisos do bairro, em uma única animação.
+  const dadosProntos = dados.origem !== null;
   useEffect(() => {
     // undefined = ainda sem posição. Só mexe no filtro quando a região muda: a escolha manual do bairro vale até a pessoa mudar de região.
     // Lê os filtros da URL no momento (e não do estado) para não refazer o filtro a cada clique da pessoa.
-    if (slugDaRegiao === undefined) return;
+    if (slugDaRegiao === undefined || !dadosProntos) return;
     const atual = lerFiltros(new URLSearchParams(window.location.search));
     const q = paraQuery({ ...atual, bairro: slugDaRegiao });
     router.replace(q ? `${caminho}?${q}` : caminho, { scroll: false });
     const b = bairroPorSlug(slugDaRegiao);
-    if (b) voarParaBairro(b);
-  }, [slugDaRegiao, voarParaBairro, router, caminho]);
+    if (b) voarParaBairroAtual.current(b);
+  }, [slugDaRegiao, dadosProntos, router, caminho]);
   // A posição acompanhada (tempo real) vale mais que a "Minha localização" pedida uma vez.
   const posicaoDaPessoa = local.posicao ?? usuario;
 

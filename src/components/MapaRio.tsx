@@ -310,15 +310,19 @@ export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, 
     if (!m || !pronto) return;
     const v = vista3d ? "visible" : "none";
     m.setLayoutProperty("predios-3d", "visibility", v);
-    if (!escolhendoLocal) m.easeTo({ pitch: vista3d ? PITCH_3D : 0, bearing: vista3d ? BEARING_3D : 0, duration: 900 });
+    const pitch = vista3d ? PITCH_3D : 0;
+    const bearing = vista3d ? BEARING_3D : 0;
+    // Já na inclinação certa (abertura do mapa): não anima à toa, para não somar uma segunda animação.
+    if (!escolhendoLocal && (m.getPitch() !== pitch || m.getBearing() !== bearing)) m.easeTo({ pitch, bearing, duration: 900 });
   }, [vista3d, pronto, escolhendoLocal]);
 
   /* Escolher o local do reporte: mapa de cima, sem inclinação, para o alfinete ser preciso. */
   useEffect(() => {
     const m = mapa.current;
     if (!m || !pronto) return;
-    if (escolhendoLocal) m.easeTo({ pitch: 0, bearing: 0, duration: 500 });
-    else m.easeTo({ pitch: em3d.current ? PITCH_3D : 0, bearing: em3d.current ? BEARING_3D : 0, duration: 700 });
+    const pitch = escolhendoLocal ? 0 : em3d.current ? PITCH_3D : 0;
+    const bearing = escolhendoLocal ? 0 : em3d.current ? BEARING_3D : 0;
+    if (m.getPitch() !== pitch || m.getBearing() !== bearing) m.easeTo({ pitch, bearing, duration: escolhendoLocal ? 500 : 700 });
   }, [escolhendoLocal, pronto]);
 
   /* Voar até um lugar. Fica depois dos efeitos de inclinação: na abertura do mapa o voo não pode ser cancelado por eles. */
@@ -410,7 +414,8 @@ export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, 
 
   return (
     <div className="mapa" role="region" aria-label="Mapa do Rio de Janeiro com as ocorrências. A lista completa e acessível está na aba Feed.">
-      <div ref={caixa} className="mapa__tela" />
+      {/* O estilo base do mapa nasce claro e só é recolorido no "load": a tela fica escondida até lá, para o mapa nunca piscar branco. */}
+      <div ref={caixa} className={pronto ? "mapa__tela mapa__tela--pronta" : "mapa__tela"} />
       {rota && (modo === "metro" || modo === "barca") && <div key={modo} className={`mapa__clima mapa__clima--${modo}`} aria-hidden="true" />}
       {escolhendoLocal && (
         <div className="mapa__alfinete" aria-hidden="true">

@@ -1847,6 +1847,11 @@ textarea {
   /* o CSS do maplibre põe position: relative na mesma classe; aqui a especificidade maior vence */
   position: absolute;
   inset: 0;
+  opacity: 0;
+}
+.mapa > .mapa__tela--pronta {
+  opacity: 1;
+  transition: opacity 0.25s ease-out;
 }
 .mapa--carregando,
 .mapa--erro {
