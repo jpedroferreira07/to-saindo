@@ -1599,9 +1599,30 @@ textarea {
   position: relative;
 }
 .painel-mapa,
-.painel-feed {
+.painel-feed,
+.painel-assistente {
   position: absolute;
   inset: 0 0 var(--abas) 0;
+}
+/* Aba Assistente: a mesma conversa do app de celular (src/app/celular/celular.css). */
+.painel-assistente {
+  background: var(--cor-fundo);
+}
+.cel-embutido {
+  --cel-topo-seguro: 0px;
+  position: absolute;
+  inset: 0;
+  color: var(--cor-texto);
+  font-family: var(--fonte-interface);
+  font-size: 15px;
+  line-height: 22px;
+}
+.cel-embutido :where(button, input) {
+  font: inherit;
+  color: inherit;
+}
+.cel-embutido input {
+  font-size: 16px;
 }
 .painel-feed {
   overflow-y: auto;
@@ -2336,6 +2357,12 @@ textarea {
     min-height: 100%;
     border-radius: 0;
     border-top: 3px solid transparent;
+    /* Três abas (Mapa, Feed, Assistente): ícone em cima do texto para caber até em 320 px. */
+    flex-direction: column;
+    gap: 2px;
+    padding: 4px 2px;
+    font-size: 12px;
+    line-height: 16px;
   }
   .aba[aria-selected="true"] {
     color: var(--led);

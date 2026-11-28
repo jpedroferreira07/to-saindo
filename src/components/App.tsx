@@ -19,7 +19,10 @@ import { Boasvindas } from "./Boasvindas";
 import { PertoDeMim } from "./PertoDeMim";
 import { BuscaLocal } from "./BuscaLocal";
 import { CartaoOcorrencia } from "./CartaoOcorrencia";
+import { Assistente } from "./celular/Assistente";
 import { Logotipo } from "./celular/Logotipo";
+// A conversa do Assistente é a mesma do app de celular (classes .cel-*, só dentro de .cel-embutido aqui).
+import "../app/celular/celular.css";
 import { Cortina, type Direcao } from "./Cortina";
 import { Icone } from "./icones";
 import type { MapaHandle, VooPara } from "./MapaRio";
@@ -62,6 +65,7 @@ function sortearVeiculos(n: number): ModoId[] {
 const ABAS: ReadonlyArray<{ id: Aba; rotulo: string }> = [
   { id: "mapa", rotulo: "Mapa" },
   { id: "feed", rotulo: "Feed" },
+  { id: "assistente", rotulo: "Assistente" },
 ];
 
 /**
@@ -186,7 +190,7 @@ export function App() {
   /** Mapa fica à esquerda e Feed à direita: ir para o Feed vai para a direita, voltar para o Mapa vai para a esquerda. */
   function trocarAba(aba: Aba) {
     if (aba === filtros.aba) return;
-    transitar(aba === "feed" ? "dir" : "esq", () => mudarFiltros({ aba }));
+    transitar(aba === "mapa" ? "esq" : "dir", () => mudarFiltros({ aba }));
   }
 
   function teclasAbas(e: KeyboardEvent<HTMLButtonElement>, i: number) {
@@ -441,7 +445,7 @@ export function App() {
               onClick={() => trocarAba(a.id)}
               onKeyDown={(e) => teclasAbas(e, i)}
             >
-              <Icone id={a.id} />
+              <Icone id={a.id === "assistente" ? "chat" : a.id} />
               {a.rotulo}
             </button>
           ))}
@@ -618,12 +622,26 @@ export function App() {
             </p>
           </footer>
         </section>
+
+        <section
+          id="painel-assistente"
+          role="tabpanel"
+          aria-labelledby="aba-assistente"
+          inert={filtros.aba !== "assistente"}
+          className={`painel-assistente painel-troca${filtros.aba === "assistente" ? " painel-troca--ativo" : ""}`}
+        >
+          <div className="cel-embutido">
+            <Assistente eventos={dados.eventos} agora={dados.agora} onAbrir={verNoMapa} />
+          </div>
+        </section>
       </main>
 
-      <button type="button" className="fab" onClick={abrirReporte}>
-        <Icone id="mais" />
-        Reportar
-      </button>
+      {filtros.aba !== "assistente" && (
+        <button type="button" className="fab" onClick={abrirReporte}>
+          <Icone id="mais" />
+          Reportar
+        </button>
+      )}
 
       {contaEl}
 
