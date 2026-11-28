@@ -86,13 +86,13 @@ Foto no reporte, WhatsApp e Telegram, app nativo, mapa de calor, painel da Secre
 - **Next.js 16 (App Router) + React 19 + TypeScript**, deploy na Vercel. Já instalado.
 - **Mapa: MapLibre GL JS** com estilo vetorial gratuito do **OpenFreeMap** (sem chave). Leaflet é o plano B se o MapLibre travar. Mostrar "© OpenStreetMap contributors" e "OpenFreeMap".
 - **Banco e tempo real: Supabase** (Postgres + Realtime), região São Paulo, plano grátis.
-- **Agente: Claude API** (`@anthropic-ai/sdk`). `claude-haiku-5-5` para triagem e classificação (rápido e barato); `claude-sonnet-5-5` só para o resumo do bairro, se entrar.
+- **Agente: Claude via pi, com o login da assinatura (sem chave de API)**. `claude-haiku-5-5` para triagem e classificação (rápido e barato); `claude-sonnet-5-5` só para o resumo do bairro, se entrar.
 - **Rotas: OpenRouteService** (`https://api.heigit.org/openrouteservice/v2/directions/...`, chave já existe). **Endereços: Nominatim** com `viewbox` + `bounded=1`, máximo 1 requisição por segundo, cache, chamado só pelo servidor.
 - **Geometria: turf.js** (ponto no bairro, distância até a rota).
 - **Validação: zod** em toda entrada de rota de API e em toda saída do agente.
 - **Testes: vitest** (já configurado; `npm test`).
 
-Bibliotecas a instalar: `maplibre-gl`, `@supabase/supabase-js`, `@anthropic-ai/sdk`, `@turf/turf`, `zod`. **Ler a documentação atual de cada uma antes de usar** (as APIs mudam entre versões).
+Bibliotecas a instalar: `maplibre-gl`, `@supabase/supabase-js`, `@turf/turf`, `zod`. **Ler a documentação atual de cada uma antes de usar** (as APIs mudam entre versões).
 
 ### Reaproveitar (não reescrever)
 - `src/lib/eventos.ts`: tipo `Evento`, `estaAtivo`, `horaDoRio`, `eventosExemplo` (plano B), `lerLinhaDoBanco` (validação). **Estender** com os tipos novos da seção 6.
