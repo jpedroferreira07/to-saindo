@@ -189,9 +189,9 @@ docs/               plano, fontes de dados, Fogo Cruzado, direção visual
 
 Em pouco mais de 1 minuto, com narração e legenda, o vídeo mostra como uma pessoa usa o app: mapa, feed, rota, reporte e assistente.
 
-[![Capa do vídeo de demonstração do Tô saindo: rota da Barra ao Centro com uma ocorrência no caminho](docs/video/capa.jpg)](docs/video/to-saindo-demo.mp4)
+[![Capa do vídeo de demonstração do Tô saindo: rota da Barra ao Centro com uma ocorrência no caminho](docs/video/capa.jpg)](https://cdn.jsdelivr.net/gh/jpedroferreira07/to-saindo@main/docs/video/to-saindo-demo.mp4)
 
-- ▶️ [Assistir ao vídeo](docs/video/to-saindo-demo.mp4) (abre no GitHub)
+- ▶️ [Assistir ao vídeo](https://cdn.jsdelivr.net/gh/jpedroferreira07/to-saindo@main/docs/video/to-saindo-demo.mp4) (toca direto no navegador; o GitHub não reproduz MP4 na página do arquivo)
 - ⬇️ [Baixar o vídeo em MP4](docs/video/to-saindo-demo.mp4?raw=true) (8,6 MB, 1920×1080)
 - 💬 [Baixar a legenda em WebVTT](docs/video/to-saindo-demo.vtt?raw=true) (português do Brasil)
 
