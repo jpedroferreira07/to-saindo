@@ -1949,6 +1949,11 @@ textarea {
 .folha--rota {
   max-height: 74%;
 }
+/* Resumo da rota fica acima do botão Reportar (canto inferior esquerdo) */
+.folha--recolhida {
+  bottom: 92px;
+  width: min(360px, calc(100% - 24px));
+}
 .folha__topo {
   display: flex;
   align-items: center;

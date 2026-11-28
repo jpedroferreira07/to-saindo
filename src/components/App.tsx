@@ -414,6 +414,8 @@ export function App() {
           className="marca"
           aria-label="Tô saindo: voltar para a tela inicial"
           onClick={() => {
+            // Dentro do celular da tela inicial (iframe) o app não "volta para o site": a tela inicial já está ao lado.
+            if (window.self !== window.top) return;
             setSelecionadoId(null);
             setPainelRota(false);
             setRota(null);
