@@ -1,4 +1,3 @@
-import type { LatLng } from "./geo";
 
 export interface Bairro {
   nome: string;
@@ -74,8 +73,4 @@ export function resolverBairro(texto: string): Bairro | null {
   // O mais longo primeiro, para "Ilha do Governador" ganhar de "Ilha".
   const contido = [...INDICE].sort((a, b) => b.chave.length - a.chave.length).find((i) => alvo.includes(i.chave));
   return contido ? contido.bairro : null;
-}
-
-export function posicaoDoBairro(b: Bairro): LatLng {
-  return [b.lat, b.lng];
 }

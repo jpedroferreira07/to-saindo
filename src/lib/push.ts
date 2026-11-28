@@ -22,7 +22,6 @@ export const InscricaoSchema = z.object({
   endpoint: z.string().max(2000).refine(endpointPermitido, "Serviço de push não suportado"),
   keys: z.object({ p256dh: z.string().min(1).max(300), auth: z.string().min(1).max(100) }),
 });
-export type Inscricao = z.infer<typeof InscricaoSchema>;
 
 export const CorpoRemocaoSchema = z.object({ endpoint: z.string().max(2000) });
 

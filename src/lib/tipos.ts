@@ -70,9 +70,6 @@ export const COR_CATEGORIA_CSS: Record<Categoria, string> = {
   geral: "var(--cat-geral)",
 };
 
-/** Cor da rota no mapa (e dos pontos A e B): o magenta da marca, a cor de "você", fora das categorias. */
-export const COR_ROTA = "#ff5cb8";
-
 export const CONFIANCA_ROTULO: Record<Confianca, string> = {
   oficial: "oficial",
   confirmado: "confirmado",

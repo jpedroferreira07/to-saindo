@@ -8,7 +8,6 @@ export interface Colecao<G extends { type: string }, P> {
   features: Array<{ type: "Feature"; geometry: G; properties: P }>;
 }
 export type Ponto = { type: "Point"; coordinates: [number, number] };
-export type Poligono = { type: "Polygon"; coordinates: Array<Array<[number, number]>> };
 export type Linha = { type: "LineString"; coordinates: Array<[number, number]> };
 
 export interface PropsPonto {

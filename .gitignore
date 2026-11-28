@@ -14,10 +14,6 @@ PENDENCIAS.md
 RESUMO-PARA-O-GRUPO.md
 PRODUCT.md
 
-# Sons brutos (licença e tamanho; os cortados vão em assets/sons/)
-assets/sons/originais/
-assets/sons/ouvir.html
-
 # Dependências e builds
 node_modules/
 .next/

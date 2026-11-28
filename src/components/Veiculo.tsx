@@ -158,10 +158,6 @@ const DESENHOS: Record<ModoId, Desenho> = {
   },
 };
 
-export function larguraDoVeiculo(modo: ModoId): number {
-  return DESENHOS[modo].largura;
-}
-
 /** Veículo de perfil, virado para a direita. */
 export function Veiculo({ modo, className }: { modo: ModoId; className?: string }) {
   const d = DESENHOS[modo];

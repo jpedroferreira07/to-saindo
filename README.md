@@ -6,7 +6,6 @@ Cada ocorrência traz a fonte, o horário e o nível de confiança. As ocorrênc
 
 ## Documentação
 - [docs/PLANO-APP.md](docs/PLANO-APP.md): **plano vigente** (telas, agente, dados, contratos das rotas, divisão do time).
-- [docs/ARQUITETURA.md](docs/ARQUITETURA.md): desenho anterior (histórico).
 - [docs/FONTES.md](docs/FONTES.md): fontes de dados, endereços e resultado dos testes.
 - [docs/FOGOCRUZADO.md](docs/FOGOCRUZADO.md): como a API de tiroteios entra no projeto.
 - [docs/design/DIRECAO-VISUAL.md](docs/design/DIRECAO-VISUAL.md): direção visual, cores, fontes, 3D e telas aprovadas.

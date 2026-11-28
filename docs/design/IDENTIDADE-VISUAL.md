@@ -293,5 +293,5 @@ Na descrição do reporte, a dica é fixa: **"Não escreva nomes, placas ou desc
 - **"Ver no mapa" no cartão:** é só texto, sem área de toque de 44 px. Precisa combinar com quem faz a tela de PC, porque o componente é o mesmo.
 - **Rótulos do mapa no modo claro:** contraste de 2,9:1. Trocar para `#6E747D` (~4,5:1), também combinando com a tela de PC.
 - **Laranja dos balões no modo claro:** decidir se continua o tom fechado (`#A35200`) ou se usa um laranja mais vivo só no balão.
-- **Imagem nas notícias:** muda a decisão registrada no `COMPARACAO.md` (que era não usar imagens de notícia). Confirmar com o time: usar só a imagem que vem no RSS, sempre com crédito e link.
+- **Imagem nas notícias:** muda a decisão anterior do time (que era não usar imagens de notícia). Confirmar com o time: usar só a imagem que vem no RSS, sempre com crédito e link.
 - **PWA:** usar `100dvh` e `env(safe-area-inset-*)` para que a barra de abas e o botão Reportar não fiquem atrás da barra do navegador.
