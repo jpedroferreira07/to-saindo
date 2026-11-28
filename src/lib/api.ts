@@ -2,6 +2,7 @@ import { z } from "zod";
 import { resolverBairro } from "./bairros";
 import { estaAtivo, eventosExemplo, lerLinhaDoBanco, type Evento } from "./eventos";
 import { comprimentoKm, dentroDoRio, type LatLng } from "./geo";
+import { rotaOsrm, type ModoRota } from "./roteamento";
 import { categoriaDo, ehTipo, TIPOS, type EventoTipo } from "./tipos";
 import { ocorrenciasNoCaminho } from "./trajeto";
 
@@ -124,8 +125,9 @@ export interface Rota {
   distanciaM: number;
   duracaoS: number;
   ocorrencias: Evento[];
-  /** Verdadeiro quando é só uma linha reta (servidor de rotas fora do ar). */
+  /** Verdadeiro quando é só uma linha reta (todos os serviços de rotas fora do ar). O app de celular não desenha esse caso. */
   aproximada: boolean;
+  modo: ModoRota;
 }
 
 const esquemaRota = z.object({
@@ -137,36 +139,48 @@ const esquemaRota = z.object({
 
 const VELOCIDADE_APROXIMADA_KMH = 30;
 
+/**
+ * Rota pelas ruas: primeiro /api/rota; se a API cair, o próprio aparelho pede ao OSRM do OpenStreetMap.
+ * Só se os dois falharem devolve a linha reta, marcada como `aproximada`.
+ */
 export async function calcularRota(
   origem: LatLng,
   destino: LatLng,
   eventos: readonly Evento[],
   agora: Date = new Date(),
+  modo: ModoRota = "carro",
 ): Promise<Resposta<Rota>> {
+  const noCaminho = (caminho: LatLng[]) => ocorrenciasNoCaminho(caminho, eventos, agora).map((x) => x.evento);
   try {
     const bruto = await pedir("/api/rota", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ origem: [origem[1], origem[0]], destino: [destino[1], destino[0]] }),
+      body: JSON.stringify({ origem: [origem[1], origem[0]], destino: [destino[1], destino[0]], modo }),
     });
     const r = esquemaRota.parse(bruto);
     const caminho: LatLng[] = r.geometria.coordinates.map(([lng, lat]) => [lat, lng]);
     const doServidor = r.ocorrencias.map(lerLinhaDoBanco).filter((e): e is Evento => e !== null);
-    const ocorrencias = doServidor.length > 0 ? doServidor : ocorrenciasNoCaminho(caminho, eventos, agora).map((x) => x.evento);
-    return { dados: { caminho, distanciaM: r.distancia_m, duracaoS: r.duracao_s, ocorrencias, aproximada: false }, origem: "servidor" };
+    const ocorrencias = doServidor.length > 0 ? doServidor : noCaminho(caminho);
+    return { dados: { caminho, distanciaM: r.distancia_m, duracaoS: r.duracao_s, ocorrencias, aproximada: false, modo }, origem: "servidor" };
   } catch {
-    const caminho: LatLng[] = [origem, destino];
-    const km = comprimentoKm(caminho);
-    return {
-      dados: {
-        caminho,
-        distanciaM: Math.round(km * 1000),
-        duracaoS: Math.round((km / VELOCIDADE_APROXIMADA_KMH) * 3600),
-        ocorrencias: ocorrenciasNoCaminho(caminho, eventos, agora).map((x) => x.evento),
-        aproximada: true,
-      },
-      origem: "exemplo",
-    };
+    try {
+      const r = await rotaOsrm(origem, destino, modo);
+      return { dados: { ...r, ocorrencias: noCaminho(r.caminho), aproximada: false, modo }, origem: "servidor" };
+    } catch {
+      const caminho: LatLng[] = [origem, destino];
+      const km = comprimentoKm(caminho);
+      return {
+        dados: {
+          caminho,
+          distanciaM: Math.round(km * 1000),
+          duracaoS: Math.round((km / VELOCIDADE_APROXIMADA_KMH) * 3600),
+          ocorrencias: noCaminho(caminho),
+          aproximada: true,
+          modo,
+        },
+        origem: "exemplo",
+      };
+    }
   }
 }
 

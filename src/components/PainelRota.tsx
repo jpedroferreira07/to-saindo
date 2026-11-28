@@ -55,7 +55,7 @@ export function PainelRota({ eventos, agora, modo, onModo, onRota, selecionado, 
     }
     setCalculando(true);
     setAviso("");
-    const r = await calcularRota([origem.lat, origem.lng], [destino.lat, destino.lng], eventos, agora ?? new Date());
+    const r = await calcularRota([origem.lat, origem.lng], [destino.lat, destino.lng], eventos, agora ?? new Date(), modo === "moto" || modo === "bike" ? modo : "carro");
     setRota(r.dados);
     onRota(r.dados);
     setCalculando(false);
