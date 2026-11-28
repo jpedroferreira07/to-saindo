@@ -19,8 +19,19 @@ export const URL_NOTICIAS =
     ceid: "BR:pt-419",
   }).toString();
 
-/** Só notícias das últimas horas viram ocorrência; o resto é história, não alerta. */
-const MAX_IDADE_H = 12;
+/**
+ * Notícias das últimas 24 horas viram ocorrência; o resto é história, não alerta.
+ * A notícia também fica no mapa até 24 h depois de publicada: pela validade do tipo (tiroteio 3 h, trânsito 2 h)
+ * uma notícia de 10 h atrás já entraria vencida e nunca apareceria.
+ */
+export const MAX_IDADE_H = 24;
+
+/** Validade de uma ocorrência vinda de notícia: a do tipo ou 24 h depois da publicação, o que for mais tarde. */
+export function expiraNoticia(tipo: EventoTipo, publicadoEm: string): string {
+  const doTipo = Date.parse(expiraEm(tipo, publicadoEm));
+  const janela = Date.parse(publicadoEm) + MAX_IDADE_H * 3_600_000;
+  return new Date(Math.max(doTipo, janela)).toISOString();
+}
 
 /**
  * Regras na ordem de prioridade: a primeira que casa define o tipo.
@@ -118,7 +129,7 @@ export function lerNoticias(xml: string, agora: Date): Coleta {
       lng: bairro.lng,
       bairro: bairro.nome,
       inicio: item.publicadoEm,
-      expira_em: expiraEm(classe.tipo, item.publicadoEm),
+      expira_em: expiraNoticia(classe.tipo, item.publicadoEm),
       fonte: (item.veiculo ?? "Google Notícias").slice(0, 60),
       url: /^https?:\/\//.test(item.link) ? item.link : null,
       origem: "noticia",

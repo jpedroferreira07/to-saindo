@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { classificarChuva, lerChuvas } from "./alertario";
 import { filtrarValidas, nomeProprio, textoDoXml } from "./comum";
 import { dataDoFogoCruzado, lerOcorrencias } from "./fogocruzado";
-import { bairroCitado, classificar, lerNoticias } from "./noticias";
+import { bairroCitado, classificar, expiraNoticia, lerNoticias } from "./noticias";
 import { normalizar } from "../bairros";
 
 const AGORA = new Date("2026-11-28T15:30:00Z"); // 12h30 no Rio
@@ -112,6 +112,19 @@ describe("Notícias", () => {
       origem: "noticia",
       titulo: "Alagamento em Copacabana & Ipanema após chuva",
     });
+  });
+
+  it("aceita notícia de até 24 h e ela fica no mapa até 24 h depois de publicada", () => {
+    const agora = new Date("2026-11-28T18:00:00Z");
+    const xml = `<rss><channel>
+      ${rss("Tiroteio no Complexo da Maré fecha a Linha Vermelha", "Sat, 28 Nov 2026 00:00:00 GMT", "velha-18h")}
+      ${rss("Assalto em Copacabana assusta moradores", "Fri, 27 Nov 2026 16:00:00 GMT", "velha-26h")}
+    </channel></rss>`;
+    const { linhas } = lerNoticias(xml, agora);
+    expect(linhas).toHaveLength(1);
+    expect(linhas[0]).toMatchObject({ tipo: "tiroteio", expira_em: "2026-11-29T00:00:00.000Z" });
+    // tipo que já dura mais que 24 h (buraco: 72 h) mantém a validade dele
+    expect(expiraNoticia("buraco", "2026-11-28T00:00:00.000Z")).toBe("2026-12-01T00:00:00.000Z");
   });
 });
 
