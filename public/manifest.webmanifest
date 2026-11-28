@@ -1,0 +1,12 @@
+{
+  "name": "Tô saindo",
+  "short_name": "Tô saindo",
+  "description": "O que está acontecendo no Rio agora e a hora certa de sair, com fonte, horário e confiança.",
+  "lang": "pt-BR",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#101215",
+  "theme_color": "#101215",
+  "icons": [{ "src": "/icone.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

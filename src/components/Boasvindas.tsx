@@ -1,11 +1,11 @@
 "use client";
 
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { resolverBairroMaisPerto } from "@/lib/api";
 import { haQuanto, horaDoRio, type Evento } from "@/lib/eventos";
 import { bairroPorSlug, maisNovosPrimeiro, slugDoBairro, type Aba } from "@/lib/filtros";
-import { distanciaKm, type LatLng } from "@/lib/geo";
+import { distanciaKm } from "@/lib/geo";
 import { MODOS, type ModoId } from "@/lib/modos";
+import type { MinhaRegiao } from "@/lib/useMinhaRegiao";
 import type { IconeId } from "@/lib/icones-dados";
 import { categoriaDo, COR_CATEGORIA, ROTULO_CATEGORIA, TIPOS, type Categoria, type Confianca, type EventoTipo } from "@/lib/tipos";
 import { CartaoOcorrencia } from "./CartaoOcorrencia";
@@ -360,16 +360,16 @@ interface Props {
   /** Meio de transporte escolhido (vale também para o "Como chegar" do mapa). */
   modo: ModoId;
   onModo: (modo: ModoId) => void;
-  /** Posição da pessoa, quando ela já deixou o app usar. */
-  usuario: LatLng | null;
-  /** Pede a localização (só depois de um clique) e devolve null se não der. */
-  onLocalizar: () => Promise<LatLng | null>;
+  /** Localização em tempo real (a mesma do "Perto de mim" do app): a permissão só é pedida quando a pessoa clica. */
+  localizacao: MinhaRegiao;
+  /** Abre a conta (login, perfil e rotas padrão). */
+  onAbrirConta: () => void;
   carregando: boolean;
   exemplo: boolean;
 }
 
 /** Primeira tela: o mapa só carrega depois que a pessoa escolhe entrar. */
-export function Boasvindas({ bairro, onBairro, onEntrar, onBairroRapido, eventos, agora, onVerNoMapa, modo, onModo, usuario, onLocalizar, carregando, exemplo }: Props) {
+export function Boasvindas({ bairro, onBairro, onEntrar, onBairroRapido, eventos, agora, onVerNoMapa, modo, onModo, localizacao, onAbrirConta, carregando, exemplo }: Props) {
   const noSubsolo = modo === "metro";
   // Carregamento preguiçoso: a imagem do subsolo só é baixada quando alguém passa o mouse no metrô, escolhe o metrô ou com o navegador ocioso.
   const [subsoloPronto, setSubsoloPronto] = useState(false);
@@ -379,16 +379,8 @@ export function Boasvindas({ bairro, onBairro, onEntrar, onBairroRapido, eventos
     return () => window.clearTimeout(id);
   }, []);
   const reduzido = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const [pedindo, setPedindo] = useState(false);
-  const [semLocalizacao, setSemLocalizacao] = useState(false);
-
-  async function localizar() {
-    setPedindo(true);
-    setSemLocalizacao(false);
-    const p = await onLocalizar();
-    setPedindo(false);
-    if (!p) setSemLocalizacao(true);
-  }
+  const { estado: estadoLocal, posicao: usuario, regiao: regiaoLocal } = localizacao;
+  const ligada = estadoLocal === "ativo" || estadoLocal === "procurando";
 
   const porCategoria = useMemo(() => {
     const total: Record<string, number> = {};
@@ -421,7 +413,7 @@ export function Boasvindas({ bairro, onBairro, onEntrar, onBairroRapido, eventos
       .sort((a, b) => a.km - b.km)
       .slice(0, 4);
   }, [eventos, usuario]);
-  const meuBairro = usuario ? resolverBairroMaisPerto(usuario[0], usuario[1]) : null;
+  const meuBairro = regiaoLocal?.situacao === "dentro" ? regiaoLocal.bairro.nome : null;
 
   const raiz = useRef<HTMLDivElement>(null);
 
@@ -532,6 +524,9 @@ export function Boasvindas({ bairro, onBairro, onEntrar, onBairroRapido, eventos
             <a href="#bv-bairros">Bairros</a>
             <a href="#bv-como">Como funciona</a>
           </nav>
+          <button type="button" className="botao-icone" aria-label="Minha conta e rotas" onClick={onAbrirConta}>
+            <Icone id="conta" />
+          </button>
           <button type="button" className="botao botao--led botao--pequeno" onClick={() => onEntrar("mapa")}>
             <Icone id="mapa" />
             Abrir o mapa
@@ -712,20 +707,23 @@ export function Boasvindas({ bairro, onBairro, onEntrar, onBairroRapido, eventos
                 <h2 id="bv-pv-t" className="bv-titulo">
                   Para você
                 </h2>
-                {usuario ? (
-                  <p className="bv-secao__apoio">
-                    Você está perto de <strong>{meuBairro}</strong>. Mostramos o que está a até {RAIO_PARA_VOCE_KM} km.
-                  </p>
-                ) : (
-                  <p className="bv-secao__apoio">Ative a localização e veja só o que está acontecendo perto de onde você está. Ela fica no seu aparelho e não é enviada a ninguém.</p>
-                )}
-                <button type="button" className="botao botao--led" onClick={localizar} disabled={pedindo}>
-                  <Icone id="local" />
-                  {pedindo ? "Procurando…" : usuario ? "Atualizar minha localização" : "Usar minha localização"}
-                </button>
-                <p className="retorno retorno--erro" role="status">
-                  {semLocalizacao ? "Não consegui a sua localização. Escolha um bairro lá em cima: tudo segue funcionando." : ""}
+                <p className="bv-secao__apoio">
+                  {estadoLocal === "negado"
+                    ? "Sem permissão de localização. Escolha um bairro no topo: tudo segue funcionando."
+                    : estadoLocal === "indisponivel"
+                      ? "Este aparelho não informa a localização. Escolha um bairro no topo."
+                      : estadoLocal === "procurando"
+                        ? "Procurando a sua localização…"
+                        : regiaoLocal?.situacao === "fora-do-rio"
+                          ? "Você parece estar fora do Rio de Janeiro. O app cobre só a cidade."
+                          : meuBairro
+                            ? `Você está perto de ${meuBairro}. Mostramos o que está a até ${RAIO_PARA_VOCE_KM} km e o mapa acompanha onde você está.`
+                            : "Ative a localização e veja só o que está acontecendo perto de onde você está. Ela fica no seu aparelho e não é enviada a ninguém."}
                 </p>
+                <button type="button" className={ligada ? "botao botao--escuro" : "botao botao--led"} aria-pressed={ligada} onClick={ligada ? localizacao.desligar : localizacao.ligar}>
+                  <Icone id="local" />
+                  {ligada ? "Parar de usar minha localização" : "Usar minha localização"}
+                </button>
               </div>
 
               <div className="para-voce__lista">

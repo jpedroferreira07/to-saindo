@@ -246,6 +246,15 @@ textarea {
 .bv-nav .botao {
   margin-left: auto;
 }
+.bv-nav .botao-icone {
+  margin-left: auto;
+}
+.bv-nav__links + .botao-icone {
+  margin-left: 0;
+}
+.bv-nav .botao-icone + .botao {
+  margin-left: 0;
+}
 .bv-nav__links + .botao {
   margin-left: 0;
 }
@@ -2285,4 +2294,87 @@ textarea {
   .fab {
     transition: none;
   }
+}
+
+/* ---- Perto de mim: faixa de localização em tempo real (acima das duas abas) ---- */
+.perto {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 8px clamp(12px, 3vw, 28px);
+  background: var(--fundo-2);
+  border-bottom: 1px solid var(--linha-neutra);
+}
+.perto__texto {
+  margin: 0;
+  flex: 1 1 260px;
+  font-size: 0.85rem;
+  color: var(--texto-suave);
+}
+
+/* ---- Conta: entrar, cadastro e rotas padrão ---- */
+.dialogo h3 {
+  margin: 16px 0 6px;
+  font-size: 1rem;
+}
+.alternar {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.alternar .tipo-opcao {
+  flex: 1;
+}
+.linha-campo {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+.linha-campo input {
+  flex: 1;
+  min-width: 0;
+}
+.lista-rotas {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+.lista-rotas li {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--linha-neutra);
+  border-radius: var(--raio);
+}
+.lista-rotas .nota {
+  margin: 4px 0 0;
+}
+.opcao {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0;
+  font-size: 0.9rem;
+}
+.dias {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.separador {
+  margin: 16px 0;
+  border: 0;
+  border-top: 1px solid var(--linha-neutra);
+}
+.botao--perigo {
+  color: #fff;
+  background: #c93b32;
+  border-color: #c93b32;
 }

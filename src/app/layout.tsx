@@ -14,6 +14,7 @@ export const metadata: Metadata = {
   title: TITULO,
   description: DESCRICAO,
   applicationName: "Tô saindo",
+  manifest: "/manifest.webmanifest",
   openGraph: {
     title: "Tô saindo: o que está acontecendo no Rio agora",
     description: DESCRICAO,

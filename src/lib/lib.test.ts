@@ -244,3 +244,72 @@ describe("som", () => {
     expect(MODOS.every((m) => m.rotulo && m.letreiro)).toBe(true);
   });
 });
+
+import { mudouDeLugar, regiaoDoPonto } from "./regiao";
+
+describe("região da pessoa (Perto de mim)", () => {
+  it("acha o bairro mais perto dentro do Rio", () => {
+    const r = regiaoDoPonto(-22.9711, -43.1863); // Copacabana
+    expect(r.situacao).toBe("dentro");
+    if (r.situacao === "dentro") {
+      expect(r.bairro.nome).toBe("Copacabana");
+      expect(r.slug).toBe("copacabana");
+    }
+  });
+
+  it("fora do Rio e coordenada inválida viram 'fora-do-rio'", () => {
+    expect(regiaoDoPonto(-23.55, -46.63).situacao).toBe("fora-do-rio"); // São Paulo
+    expect(regiaoDoPonto(Number.NaN, -43.2).situacao).toBe("fora-do-rio");
+  });
+
+  it("só reavalia quando a pessoa andou o bastante", () => {
+    expect(mudouDeLugar(null, [-22.9, -43.2])).toBe(true);
+    expect(mudouDeLugar([-22.9, -43.2], [-22.9001, -43.2001])).toBe(false); // ~15 m
+    expect(mudouDeLugar([-22.9, -43.2], [-22.91, -43.2])).toBe(true); // ~1,1 km
+  });
+});
+
+import { mascararCep, traduzirErroAuth, validarEmail, validarNome, validarRota, validarSenha, type NovaRota } from "./conta";
+
+describe("conta: validações", () => {
+  it("e-mail, senha e nome", () => {
+    expect(validarEmail("ana@exemplo.com")).toBeNull();
+    expect(validarEmail("sem-arroba")).not.toBeNull();
+    expect(validarSenha("curta1")).toMatch(/8 caracteres/);
+    expect(validarSenha("senhaboa123")).toBeNull();
+    expect(validarSenha("ana@exemplo.com", "ANA@exemplo.com")).toMatch(/igual ao e-mail/);
+    expect(validarSenha("a".repeat(73))).toMatch(/72/);
+    expect(validarNome("A")).not.toBeNull();
+    expect(validarNome("Ana")).toBeNull();
+  });
+
+  it("CEP com máscara e só números", () => {
+    expect(mascararCep("20040020")).toBe("20040-020");
+    expect(mascararCep("2004-0020x99")).toBe("20040-020");
+    expect(mascararCep("200")).toBe("200");
+  });
+
+  const base: NovaRota = {
+    nome: "Casa → Trabalho",
+    origem: { nome: "Minha casa", lat: -22.93, lng: -43.22 },
+    destino: { nome: "Centro", lat: -22.9, lng: -43.18 },
+    chegada: "08:00",
+    dias: [1, 2, 3, 4, 5],
+    modo: "carro",
+  };
+  it("rota: aceita a válida e explica cada problema", () => {
+    expect(validarRota(base)).toBeNull();
+    expect(validarRota({ ...base, destino: null })).toMatch(/para onde/);
+    expect(validarRota({ ...base, destino: { nome: "SP", lat: -23.55, lng: -46.63 } })).toMatch(/fora do Rio/);
+    expect(validarRota({ ...base, destino: base.origem })).toMatch(/mesmo lugar/);
+    expect(validarRota({ ...base, chegada: "25:00" })).toMatch(/hora/);
+    expect(validarRota({ ...base, dias: [] })).toMatch(/dia da semana/);
+    expect(validarRota({ ...base, dias: [9] })).toMatch(/inválido/);
+  });
+
+  it("erros do login em português, sem revelar se o e-mail existe", () => {
+    expect(traduzirErroAuth("Invalid login credentials")).toBe("E-mail ou senha incorretos.");
+    expect(traduzirErroAuth("User already registered")).not.toMatch(/já existe|exists/i);
+    expect(traduzirErroAuth("qualquer coisa estranha")).toMatch(/Tente de novo/);
+  });
+});

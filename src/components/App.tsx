@@ -11,9 +11,11 @@ import { bairroPorSlug, filtrarEventos, lerFiltros, paraQuery, slugDoBairro, typ
 import { dentroDoRio, type LatLng } from "@/lib/geo";
 import { MODOS, modoPorId, type ModoId } from "@/lib/modos";
 import { GerenteDeSom } from "@/lib/som";
+import { useMinhaRegiao } from "@/lib/useMinhaRegiao";
 import { useOcorrencias } from "@/lib/useOcorrencias";
 import { BAIRROS } from "@/lib/bairros";
 import { Boasvindas } from "./Boasvindas";
+import { PertoDeMim } from "./PertoDeMim";
 import { BuscaLocal } from "./BuscaLocal";
 import { CartaoOcorrencia } from "./CartaoOcorrencia";
 import { Cortina, type Direcao } from "./Cortina";
@@ -37,6 +39,8 @@ const ZOOM_ENQUADRAR = 14.6;
 // Peças que só aparecem depois de uma ação (lista, rota, reporte) carregam sob demanda: a primeira tela fica mais leve.
 const Feed = dynamic(() => import("./Feed").then((m) => m.Feed));
 const PainelRota = dynamic(() => import("./PainelRota").then((m) => m.PainelRota));
+// A conta (login, perfil e rotas) só carrega quando a pessoa abre: o Supabase Auth não pesa no primeiro desenho.
+const Conta = dynamic(() => import("./Conta").then((m) => m.Conta), { ssr: false });
 const FeedLateral = dynamic(() => import("./FeedLateral").then((m) => m.FeedLateral));
 const Reportar = dynamic(() => import("./Reportar").then((m) => m.Reportar), { ssr: false });
 
@@ -83,6 +87,8 @@ export function App() {
   const [reportar, setReportar] = useState({ aberto: false, escolhendoLocal: false });
   const [localReporte, setLocalReporte] = useState<LocalDoReporte | null>(null);
   const [apagados, setApagados] = useState<number | null>(null);
+  const [contaAberta, setContaAberta] = useState(false);
+  const [contaMontada, setContaMontada] = useState(false);
 
   const mapa = useRef<MapaHandle>(null);
   const som = useRef<GerenteDeSom | null>(null);
@@ -133,6 +139,22 @@ export function App() {
     },
     [dados.eventos, voar],
   );
+
+  /* ---- Perto de mim: a região da pessoa, em tempo real, filtra o mapa e o feed (também alimenta o "Para você" da tela inicial) ---- */
+  const local = useMinhaRegiao();
+  const slugDaRegiao = local.regiao?.situacao === "dentro" ? local.regiao.slug : local.regiao ? null : undefined;
+  useEffect(() => {
+    // undefined = ainda sem posição. Só mexe no filtro quando a região muda: a escolha manual do bairro vale até a pessoa mudar de região.
+    // Lê os filtros da URL no momento (e não do estado) para não refazer o filtro a cada clique da pessoa.
+    if (slugDaRegiao === undefined) return;
+    const atual = lerFiltros(new URLSearchParams(window.location.search));
+    const q = paraQuery({ ...atual, bairro: slugDaRegiao });
+    router.replace(q ? `${caminho}?${q}` : caminho, { scroll: false });
+    const b = bairroPorSlug(slugDaRegiao);
+    if (b) voarParaBairro(b);
+  }, [slugDaRegiao, voarParaBairro, router, caminho]);
+  // A posição acompanhada (tempo real) vale mais que a "Minha localização" pedida uma vez.
+  const posicaoDaPessoa = local.posicao ?? usuario;
 
   const eventosFiltrados = useMemo(() => filtrarEventos(dados.eventos, filtros), [dados.eventos, filtros]);
   // Com uma rota traçada, as ocorrências do caminho viram balões no mapa mesmo fora do filtro de bairro.
@@ -245,7 +267,7 @@ export function App() {
     setReportar({ aberto: true, escolhendoLocal: false });
     setLocalReporte((atual) => {
       if (atual) return atual;
-      const ponto = bairroAtual ? ([bairroAtual.lat, bairroAtual.lng] as LatLng) : usuario;
+      const ponto = posicaoDaPessoa ?? (bairroAtual ? ([bairroAtual.lat, bairroAtual.lng] as LatLng) : null);
       return ponto ? { lat: ponto[0], lng: ponto[1], descricao: `Perto de ${resolverBairroMaisPerto(ponto[0], ponto[1])}` } : null;
     });
   }
@@ -311,6 +333,12 @@ export function App() {
     if (aba !== filtros.aba) mudarFiltros({ aba });
   }
 
+  function abrirConta() {
+    setContaMontada(true);
+    setContaAberta(true);
+  }
+  const contaEl = contaMontada ? <Conta aberto={contaAberta} onFechar={() => setContaAberta(false)} /> : null;
+
   // A cortina é irmã das duas telas, então continua montada quando a tela troca no meio da animação.
   const cortinaEl = transicao ? <Cortina key={transicao.chave} direcao={transicao.direcao} veiculo={transicao.veiculo} /> : null;
 
@@ -337,12 +365,13 @@ export function App() {
           }}
           modo={modo}
           onModo={escolherModo}
-          usuario={usuario}
-          onLocalizar={pegarLocalizacao}
+          localizacao={local}
+          onAbrirConta={abrirConta}
           carregando={dados.carregando && dados.eventos.length === 0}
           exemplo={dados.origem === "exemplo"}
         />
       </div>
+      {contaEl}
       {cortinaEl}
       </>
     );
@@ -392,10 +421,20 @@ export function App() {
             </button>
           ))}
         </div>
+        <button
+          type="button"
+          className="botao-icone"
+          aria-label="Minha conta e rotas"
+          onClick={abrirConta}
+        >
+          <Icone id="conta" />
+        </button>
         <button type="button" className="botao-icone" aria-pressed={!mudo} onClick={alternarSom} aria-label={mudo ? "Ligar os sons dos meios de transporte" : "Desligar os sons dos meios de transporte"}>
           <Icone id={mudo ? "som-off" : "som"} />
         </button>
       </header>
+
+      <PertoDeMim local={local} bairroFiltrado={filtros.bairro} />
 
       <main id="conteudo" className="principal">
         <section
@@ -424,7 +463,7 @@ export function App() {
               escolhendoLocal={reportar.escolhendoLocal}
               vista3d={vista3d}
               visivel={filtros.aba === "mapa"}
-              usuario={usuario}
+              usuario={posicaoDaPessoa}
               onErro={() => setMapaFalhou(true)}
             />
           )}
@@ -556,6 +595,8 @@ export function App() {
         <Icone id="mais" />
         Reportar
       </button>
+
+      {contaEl}
 
       <Reportar
         aberto={reportar.aberto}
