@@ -54,7 +54,11 @@ interface Props {
 
 const vazio = { type: "FeatureCollection" as const, features: [] };
 
+/** 0 = escuro, 1 = claro: vale o tema escolhido no app (data-tema no <html>) e, sem escolha, o do aparelho. */
 function temaAtual(): 0 | 1 {
+  const escolhido = document.documentElement.dataset.tema;
+  if (escolhido === "claro") return 1;
+  if (escolhido === "escuro") return 0;
   return window.matchMedia("(prefers-color-scheme: light)").matches ? 1 : 0;
 }
 
