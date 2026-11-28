@@ -6,6 +6,7 @@ import { bairroPorSlug, maisNovosPrimeiro, slugDoBairro, type Aba } from "@/lib/
 import { distanciaKm } from "@/lib/geo";
 import { MODOS, type ModoId } from "@/lib/modos";
 import { quandoOcioso } from "@/lib/ocioso";
+import { useTema } from "@/lib/tema";
 import type { MinhaRegiao } from "@/lib/useMinhaRegiao";
 import type { IconeId } from "@/lib/icones-dados";
 import { categoriaDo, COR_CATEGORIA, ROTULO_CATEGORIA, TIPOS, type Categoria, type Confianca, type EventoTipo } from "@/lib/tipos";
@@ -373,6 +374,7 @@ interface Props {
 
 /** Primeira tela: o mapa só carrega depois que a pessoa escolhe entrar. */
 export function Boasvindas({ bairro, onBairro, onEntrar, onBairroRapido, eventos, agora, onVerNoMapa, modo, onModo, localizacao, onAbrirConta, carregando, exemplo }: Props) {
+  const [tema, alternarTema] = useTema();
   const noSubsolo = modo === "metro";
   // Carregamento preguiçoso: a imagem do subsolo só é baixada quando alguém passa o mouse no metrô, escolhe o metrô ou com o navegador ocioso.
   const [subsoloPronto, setSubsoloPronto] = useState(false);
@@ -533,6 +535,9 @@ export function Boasvindas({ bairro, onBairro, onEntrar, onBairroRapido, eventos
           </button>
           <button type="button" className="botao-icone" aria-label="Minha conta e rotas" onClick={onAbrirConta}>
             <Icone id="conta" />
+          </button>
+          <button type="button" className="botao-icone" onClick={alternarTema} aria-label={tema === "claro" ? "Mudar para o tema escuro" : "Mudar para o tema claro"}>
+            <Icone id={tema === "claro" ? "lua" : "sol"} />
           </button>
         </div>
       </header>

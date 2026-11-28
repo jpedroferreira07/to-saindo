@@ -30,28 +30,6 @@
   --abas: 0px;
 }
 
-/* A abertura e as cenas de transição são noturnas por desenho (fundos do Rio à noite): ficam no escuro nos dois temas. */
-.boasvindas,
-.cortina,
-.cena {
-  color-scheme: dark;
-  --cor-fundo: #0e1116;
-  --cor-superficie: #171b22;
-  --cor-superficie-2: #20252e;
-  --cor-borda: #2a303a;
-  --cor-texto: #eceff3;
-  --cor-texto-apoio: #9aa3ae;
-  --cor-marca: #ff5cb8;
-  --cor-sobre-marca: #0e1116;
-  --cat-seguranca: #ff5f57;
-  --cat-mobilidade: #ffa23a;
-  --cat-clima: #4fa8ff;
-  --cat-zeladoria: #3fc98a;
-  --cat-geral: #a3acb9;
-  --cor-sobre-categoria: #0e1116;
-  color: var(--cor-texto);
-}
-
 *,
 *::before,
 *::after {
@@ -128,7 +106,7 @@ textarea {
   overflow-y: auto;
   overflow-x: hidden;
   scroll-behavior: smooth;
-  background: var(--cor-fundo); /* a abertura é noturna nos dois temas */
+  background: var(--cor-fundo);
 }
 .boasvindas__fundo {
   position: absolute;
@@ -1259,6 +1237,13 @@ textarea {
   width: 100%;
   height: auto;
   aspect-ratio: 400 / 120;
+}
+/* Tema claro: as cenas (desenhadas à noite, com cores fixas no SVG) viram versão de dia: invertem o brilho e mantêm os matizes */
+:root[data-tema="claro"] .cena {
+  background: #f2f0ea;
+}
+:root[data-tema="claro"] .cena svg {
+  filter: invert(0.92) hue-rotate(180deg) saturate(1.15);
 }
 .cena__legenda {
   position: absolute;

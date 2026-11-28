@@ -177,7 +177,6 @@ export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, 
       // Telas de alta densidade desenham 4x mais pontos; limitar em 1,5 mantém o mapa nítido e bem mais fluido.
       pixelRatio: Math.min(window.devicePixelRatio || 1, 1.5),
     });
-    mapa.current = m;
     m.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "bottom-right");
 
     m.on("error", () => {
@@ -286,6 +285,8 @@ export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, 
         m.once("render", () => requestAnimationFrame(() => requestAnimationFrame(mostrar)));
         m.triggerRepaint();
         espera = window.setTimeout(mostrar, 1500);
+        // Só agora o mapa vale para os outros efeitos: com o tema trocado o mapa novo ainda não carregou, e mexer nele antes dá "Style is not done loading".
+        mapa.current = m;
         setPronto(true);
       } catch {
         if (vivo) aoErro.current();
