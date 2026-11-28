@@ -11,7 +11,13 @@ const TITULO = "Tô saindo: o que está acontecendo no Rio agora, no mapa e no f
 const DESCRICAO =
   "Mapa colaborativo do Rio de Janeiro: trânsito, chuva, tiroteio, assalto, árvore caída, luz queimada e mais, com rota de A até B e reportes conferidos por um agente de IA. Toda ocorrência vem com fonte, horário e confiança.";
 
+/** Endereço público do site, para os links de compartilhamento (imagem do Open Graph) saírem certos. Defina NEXT_PUBLIC_SITE_URL no deploy. */
+const SITE =
+  process.env.NEXT_PUBLIC_SITE_URL ??
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000");
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE),
   title: TITULO,
   description: DESCRICAO,
   applicationName: "Tô saindo",
