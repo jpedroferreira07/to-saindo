@@ -921,6 +921,20 @@ textarea {
 .bv-rodape__grade p {
   margin: 8px 0 0;
 }
+.bv-rodape {
+  border-top: 1px solid var(--linha);
+  background: color-mix(in srgb, var(--fundo-2) 70%, transparent);
+}
+.bv-rodape__fim {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 24px;
+  margin-top: 28px;
+  padding-top: 20px;
+  font-size: 0.8rem;
+  border-top: 1px solid var(--linha);
+}
 .bv-rodape__grade strong {
   color: var(--texto);
 }
@@ -2490,6 +2504,7 @@ textarea {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
+  margin-top: 24px;
 }
 .ap__meu {
   display: grid;

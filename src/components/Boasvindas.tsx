@@ -253,7 +253,7 @@ const CONFIANCAS: ReadonlyArray<{ id: Confianca; titulo: string; texto: string }
 const FONTES = ["Alerta Rio", "Fogo Cruzado", "G1 Rio", "OpenStreetMap", "Reportes de usuários"];
 
 /** Elementos que entram na tela com animação quando aparecem na rolagem. */
-const SELETOR_REVELAR = ".bv-secao__topo, .bv-grade > li:not(.passo), .para-voce, .fontes, .bv-cta__miolo, .bv-rodape__grade";
+const SELETOR_REVELAR = ".bv-secao__topo, .bv-grade > li:not(.passo), .para-voce, .fontes, .bv-cta__miolo";
 
 /** Palavra por palavra, cada uma sobe com um pequeno atraso (título do topo). */
 function Palavras({ texto, de = 0 }: { texto: string; de?: number }) {
@@ -917,6 +917,10 @@ export function Boasvindas({ bairro, onBairro, onEntrar, onBairroRapido, eventos
             <br />
             Ligue 190 (polícia) ou 193 (bombeiros). Mapa: © colaboradores do OpenStreetMap e OpenFreeMap.
           </p>
+        </div>
+        <div className="bv-container bv-rodape__fim">
+          <span>© {new Date().getFullYear()} Tô Saindo · Rio de Janeiro</span>
+          <span>Feito no hackathon, com dados abertos.</span>
         </div>
       </footer>
 
