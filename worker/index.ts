@@ -6,6 +6,7 @@
  */
 import type { Recomendacao, Rota } from "./tipos";
 import { clienteServico } from "../src/lib/servidor/supabase";
+import { iniciarAssistente } from "./assistente";
 import { enviarPush, montarAviso } from "./push";
 import { executarRodada, repositorioSupabase } from "./rodada";
 import { repositorioTriagemSupabase, triarPendentes } from "./triagem";
@@ -55,8 +56,11 @@ if (umaVez) {
   log("iniciado; uma rodada a cada 5 minutos");
   void tick();
   const timer = setInterval(() => void tick(), INTERVALO_MS);
+  // Aba Assistente do app: responde as perguntas com o PiAgent em poucos segundos.
+  const pararAssistente = iniciarAssistente(clienteServico(), log);
   process.on("SIGINT", () => {
     clearInterval(timer);
+    pararAssistente();
     log("encerrado");
     process.exit(0);
   });

@@ -738,6 +738,11 @@
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
+.cel-msg__nota {
+  margin: 8px 0 0;
+  font: var(--texto-apoio);
+  color: var(--cor-texto-apoio);
+}
 .cel-msg__eventos {
   display: flex;
   flex-direction: column;

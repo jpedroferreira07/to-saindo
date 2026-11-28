@@ -9,6 +9,38 @@ import { IconeDoTipo } from "./Cartao";
 interface Mensagem extends Resposta {
   id: number;
   autor: "pessoa" | "assistente";
+  /** Veio da resposta local (o PiAgent não respondeu a tempo). */
+  local?: boolean;
+}
+
+const ESPERA_MAX_MS = 30_000;
+const INTERVALO_MS = 1500;
+
+/** Manda a pergunta para o PiAgent (fila no Supabase, respondida pelo worker) e espera a resposta. null = não respondeu. */
+async function perguntarAoAgente(pergunta: string): Promise<string | null> {
+  try {
+    const r = await fetch("/api/assistente", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pergunta }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!r.ok) return null;
+    const { id } = (await r.json()) as { id?: unknown };
+    if (typeof id !== "string") return null;
+    const fim = Date.now() + ESPERA_MAX_MS;
+    while (Date.now() < fim) {
+      await new Promise((ok) => setTimeout(ok, INTERVALO_MS));
+      const g = await fetch(`/api/assistente?id=${encodeURIComponent(id)}`, { cache: "no-store", signal: AbortSignal.timeout(8000) }).catch(() => null);
+      if (!g?.ok) continue;
+      const d = (await g.json()) as { status?: unknown; resposta?: unknown };
+      if (d.status === "respondida" && typeof d.resposta === "string" && d.resposta.trim()) return d.resposta.trim().slice(0, 1200);
+      if (d.status === "erro") return null;
+    }
+    return null;
+  } catch {
+    return null;
+  }
 }
 
 interface Props {
@@ -42,12 +74,16 @@ export function Assistente({ eventos, agora, onAbrir }: Props) {
     setMensagens((m) => [...m, { id: seq.current++, autor: "pessoa", texto: p }]);
     setTexto("");
     setPensando(true);
-    // Pequena pausa só para a resposta não aparecer colada na pergunta.
-    window.setTimeout(() => {
-      const r = responder(p, eventos, agora ?? new Date());
-      setMensagens((m) => [...m, { id: seq.current++, autor: "assistente", ...r }]);
+    void (async () => {
+      const local = responder(p, eventos, agora ?? new Date());
+      const doAgente = await perguntarAoAgente(p);
+      const msg: Mensagem = doAgente
+        ? // Resposta do PiAgent; os atalhos para as ocorrências citadas vêm da busca local no feed.
+          { id: seq.current++, autor: "assistente", texto: doAgente, eventos: local.eventos }
+        : { id: seq.current++, autor: "assistente", ...local, local: true };
+      setMensagens((m) => [...m, msg]);
       setPensando(false);
-    }, 450);
+    })();
   }
 
   function enviar(e: FormEvent) {
@@ -66,7 +102,7 @@ export function Assistente({ eventos, agora, onAbrir }: Props) {
         </span>
         <div>
           <h2 className="cel-subtitulo">Assistente</h2>
-          <p className="cel-apoio">Responde sobre o app e o feed de agora</p>
+          <p className="cel-apoio">PiAgent · responde sobre o app e o feed de agora</p>
         </div>
       </header>
 
@@ -74,6 +110,7 @@ export function Assistente({ eventos, agora, onAbrir }: Props) {
         {mensagens.map((m) => (
           <div key={m.id} className={`cel-msg cel-msg--${m.autor}`}>
             <p className="cel-msg__texto">{m.texto}</p>
+            {m.local && <p className="cel-msg__nota">Resposta automática: o assistente com IA não respondeu a tempo.</p>}
             {m.eventos && m.eventos.length > 0 && (
               <ul className="cel-msg__eventos">
                 {m.eventos.map((e) => (
