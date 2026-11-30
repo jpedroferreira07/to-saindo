@@ -4,6 +4,8 @@ Mapa colaborativo do Rio de Janeiro que mostra o que está acontecendo em cada b
 
 **Deploy:** https://to-saindo.vercel.app
 
+**Aplicativo (celular):** https://to-saindo.vercel.app/celular
+
 **Repositório:** https://github.com/jpedroferreira07/to-saindo
 
 ## Time
