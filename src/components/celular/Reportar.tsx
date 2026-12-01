@@ -1,5 +1,6 @@
 "use client";
 
+import { localDoEvento } from "@/lib/filtros";
 import { useState } from "react";
 import { enviarReporte, LIMITE_TEXTO, validarReporte, type ResultadoReporte } from "@/lib/api";
 import { esperaParaReportar, obterDispositivo, registrarEnvio } from "@/lib/dispositivo";
@@ -86,7 +87,7 @@ export function Reportar({ local, endereco, onFechar, onAjustarNoMapa, onUsarLoc
           {evento && resultado.decisao !== "recusar" && (
             <>
               <p className="cel-apoio">
-                {evento.titulo} · {evento.bairro}
+                {evento.titulo} · {localDoEvento(evento)}
                 {resultado.decisao === "publicar" ? " · vira confirmado quando outra pessoa reportar a mesma coisa." : ""}
               </p>
               <Selo confianca={evento.confianca} />

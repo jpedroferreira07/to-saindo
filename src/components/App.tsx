@@ -7,7 +7,8 @@ import type { Lugar, Rota } from "@/lib/api";
 import { localMaisPerto } from "@/lib/api";
 import { apagarDadosLocais } from "@/lib/dispositivo";
 import type { Evento } from "@/lib/eventos";
-import { bairroPorSlug, filtrarEventos, lerFiltros, paraQuery, slugDoBairro, type Aba, type Filtros } from "@/lib/filtros";
+import { bairroDoFiltro, cidadeDoFiltro, filtrarEventos, lerFiltros, paraQuery, slugDoBairro, type Aba, type Filtros } from "@/lib/filtros";
+import { CAPITAL, type Municipio } from "@/lib/municipios";
 import { dentroDoRetanguloDoEstado, type LatLng } from "@/lib/geo";
 import { MODOS, modoPorId, type ModoId } from "@/lib/modos";
 import { GerenteDeSom } from "@/lib/som";
@@ -27,7 +28,7 @@ import { Cortina, type Direcao } from "./Cortina";
 import { Icone } from "./icones";
 import type { MapaHandle, VooPara } from "./MapaRio";
 import type { LocalDoReporte } from "./Reportar";
-import { SeletorBairro } from "./SeletorBairro";
+import { SeletorCidade } from "./SeletorCidade";
 
 // O mapa carrega depois do resto da tela: o primeiro desenho não espera o MapLibre.
 const MapaRio = dynamic(() => import("./MapaRio").then((m) => m.MapaRio), {
@@ -37,6 +38,9 @@ const MapaRio = dynamic(() => import("./MapaRio").then((m) => m.MapaRio), {
 
 /** Ao escolher um local o mapa chega perto: bairro mostra as ruas, endereço mostra o quarteirão. */
 const ZOOM_BAIRRO = 14;
+/** Cidade do interior vista inteira; a capital é bem maior, então aproxima menos. */
+const ZOOM_CIDADE = 12;
+const ZOOM_CAPITAL = 10.8;
 const ZOOM_ENDERECO = 16;
 /** Limite de zoom ao enquadrar as ocorrências de um bairro. */
 const ZOOM_ENQUADRAR = 14.6;
@@ -136,11 +140,12 @@ export function App() {
     setVoarPara({ lat, lng, zoom, limites, chave: ++vooSeq.current });
   }, []);
 
-  /** Chega perto do bairro já enquadrando as ocorrências dele; sem ocorrências, só aproxima do centro. */
+  /** Chega perto do bairro (da cidade escolhida) já enquadrando as ocorrências dele; sem ocorrências, só aproxima do centro. */
   const voarParaBairro = useCallback(
-    (b: { nome: string; lat: number; lng: number }) => {
+    (b: { nome: string; lat: number; lng: number }, cidade: string | null = null) => {
       const slug = slugDoBairro(b.nome);
-      const deles = dados.eventos.filter((e) => slugDoBairro(e.bairro) === slug);
+      const nomeCidade = cidadeDoFiltro(cidade).nome;
+      const deles = dados.eventos.filter((e) => e.municipio === nomeCidade && slugDoBairro(e.bairro) === slug);
       if (deles.length >= 2) {
         const lats = deles.map((e) => e.lat);
         const lngs = deles.map((e) => e.lng);
@@ -157,14 +162,55 @@ export function App() {
     [dados.eventos, voar],
   );
 
+  /** Abre o mapa na cidade escolhida: enquadra as ocorrências dela; sem ocorrências, mostra a cidade pelo centro. */
+  const voarParaCidade = useCallback(
+    (m: Municipio) => {
+      const deles = dados.eventos.filter((e) => e.municipio === m.nome);
+      const zoom = m.ibge === CAPITAL.ibge ? ZOOM_CAPITAL : ZOOM_CIDADE;
+      if (deles.length >= 2 && m.ibge !== CAPITAL.ibge) {
+        const lats = deles.map((e) => e.lat);
+        const lngs = deles.map((e) => e.lng);
+        voar(m.lat, m.lng, zoom, [
+          [Math.min(...lngs), Math.min(...lats)],
+          [Math.max(...lngs), Math.max(...lats)],
+        ]);
+      } else {
+        voar(m.lat, m.lng, zoom);
+      }
+    },
+    [dados.eventos, voar],
+  );
+
   /* ---- Perto de mim: a região da pessoa, em tempo real, filtra o mapa e o feed (também alimenta o "Para você" da tela inicial) ---- */
   const local = useMinhaRegiao();
-  const slugDaRegiao = local.regiao?.situacao === "dentro" ? local.regiao.slug : local.regiao ? null : undefined;
+  // undefined = ainda sem posição. Fora da capital o filtro vai para a cidade toda; na capital, para o bairro mais perto.
+  const regiaoDoFiltro =
+    local.regiao?.situacao === "dentro"
+      ? local.regiao.municipio.ibge === CAPITAL.ibge
+        ? { cidade: null, bairro: local.regiao.slug }
+        : { cidade: local.regiao.municipio.slug, bairro: null }
+      : local.regiao
+        ? { cidade: null, bairro: null }
+        : undefined;
+  const slugDaRegiao = regiaoDoFiltro ? `${regiaoDoFiltro.cidade ?? ""}|${regiaoDoFiltro.bairro ?? ""}` : undefined;
   // O voo lê sempre a versão mais nova de voarParaBairro (que muda a cada recarga das ocorrências) sem ser motivo para voar de novo.
   const voarParaBairroAtual = useRef(voarParaBairro);
+  const voarParaCidadeAtual = useRef(voarParaCidade);
   useEffect(() => {
     voarParaBairroAtual.current = voarParaBairro;
+    voarParaCidadeAtual.current = voarParaCidade;
   });
+  // Link com cidade (ou bairro) na URL: o mapa abre já nela. Uma vez só, quando as ocorrências chegam.
+  const abriuNaCidade = useRef(false);
+  useEffect(() => {
+    if (abriuNaCidade.current || dados.origem === null) return;
+    abriuNaCidade.current = true;
+    const atual = lerFiltros(new URLSearchParams(window.location.search));
+    if (!atual.cidade && !atual.bairro) return;
+    const b = bairroDoFiltro(atual.cidade, atual.bairro, dados.eventos);
+    if (b) voarParaBairroAtual.current(b, atual.cidade);
+    else voarParaCidadeAtual.current(cidadeDoFiltro(atual.cidade));
+  }, [dados.origem, dados.eventos]);
   // O voo espera a primeira carga das ocorrências: assim ele já enquadra os avisos do bairro, em uma única animação.
   const dadosProntos = dados.origem !== null;
   useEffect(() => {
@@ -172,10 +218,14 @@ export function App() {
     // Lê os filtros da URL no momento (e não do estado) para não refazer o filtro a cada clique da pessoa.
     if (slugDaRegiao === undefined || !dadosProntos) return;
     const atual = lerFiltros(new URLSearchParams(window.location.search));
-    const q = paraQuery({ ...atual, bairro: slugDaRegiao }, dentroDoApp.current);
+    const [cidadeSlug, bairroSlug] = slugDaRegiao.split("|");
+    const cidade = cidadeSlug || null;
+    const bairroDaRegiao = bairroSlug || null;
+    const q = paraQuery({ ...atual, cidade, bairro: bairroDaRegiao }, dentroDoApp.current);
     trocarUrl(q ? `${caminho}?${q}` : caminho);
-    const b = bairroPorSlug(slugDaRegiao);
-    if (b) voarParaBairroAtual.current(b);
+    const b = bairroDoFiltro(cidade, bairroDaRegiao, []);
+    if (b) voarParaBairroAtual.current(b, cidade);
+    else if (cidade) voarParaCidadeAtual.current(cidadeDoFiltro(cidade));
   }, [slugDaRegiao, dadosProntos, caminho]);
   // A posição acompanhada (tempo real) vale mais que a "Minha localização" pedida uma vez.
   const posicaoDaPessoa = local.posicao ?? usuario;
@@ -188,7 +238,8 @@ export function App() {
     return [...eventosFiltrados, ...rota.ocorrencias.filter((e) => !ids.has(e.id))];
   }, [eventosFiltrados, rota]);
   const selecionado = dados.eventos.find((e) => e.id === selecionadoId) ?? rota?.ocorrencias.find((e) => e.id === selecionadoId) ?? null;
-  const bairroAtual = bairroPorSlug(filtros.bairro);
+  const cidadeAtual = cidadeDoFiltro(filtros.cidade);
+  const bairroAtual = bairroDoFiltro(filtros.cidade, filtros.bairro, dados.eventos);
 
   /** Mapa fica à esquerda e Feed à direita: ir para o Feed vai para a direita, voltar para o Mapa vai para a esquerda. */
   function trocarAba(aba: Aba) {
@@ -208,20 +259,27 @@ export function App() {
     tabs.current[alvo]?.focus();
   }
 
-  function escolherBairro(slug: string | null) {
-    mudarFiltros({ bairro: slug });
+  /** Cidade e bairro mudam juntos (trocar de cidade zera o bairro) e o mapa vai para o que foi escolhido. */
+  function escolherLocalDoFiltro(cidade: string | null, bairro: string | null) {
+    mudarFiltros({ cidade, bairro });
     setSelecionadoId(null);
-    const b = bairroPorSlug(slug);
-    if (b) voarParaBairro(b);
+    const b = bairroDoFiltro(cidade, bairro, dados.eventos);
+    if (b) voarParaBairro(b, cidade);
+    else voarParaCidade(cidadeDoFiltro(cidade));
   }
 
   function escolherLugar(l: Lugar) {
     const local = BAIRROS.find((b) => b.nome === l.bairro && b.nome === l.nome);
     if (local) {
-      mudarFiltros({ bairro: slugDoBairro(local.nome) });
+      mudarFiltros({ cidade: null, bairro: slugDoBairro(local.nome) });
       voarParaBairro(local);
     } else {
       voar(l.lat, l.lng, ZOOM_ENDERECO);
+      // O filtro acompanha o lugar buscado: sem isso o mapa iria para Macaé e a lista seguiria mostrando a capital.
+      void import("@/lib/municipio-do-ponto").then(({ municipioDoPonto }) => {
+        const m = municipioDoPonto(l.lat, l.lng);
+        if (m) mudarFiltros({ cidade: m.ibge === CAPITAL.ibge ? null : m.slug, bairro: null });
+      });
     }
   }
 
@@ -323,8 +381,8 @@ export function App() {
   }
 
   const resumo = bairroAtual
-    ? `${eventosFiltrados.length} ${eventosFiltrados.length === 1 ? "ocorrência ativa" : "ocorrências ativas"} em ${bairroAtual.nome}`
-    : `${eventosFiltrados.length} ${eventosFiltrados.length === 1 ? "ocorrência ativa" : "ocorrências ativas"} no Rio`;
+    ? `${eventosFiltrados.length} ${eventosFiltrados.length === 1 ? "ocorrência ativa" : "ocorrências ativas"} em ${bairroAtual.nome}${bairroAtual.nome === cidadeAtual.nome ? "" : `, ${cidadeAtual.nome}`}`
+    : `${eventosFiltrados.length} ${eventosFiltrados.length === 1 ? "ocorrência ativa" : "ocorrências ativas"} em ${cidadeAtual.nome}`;
 
   /**
    * Troca entre a tela inicial e o app com a cortina do ônibus: a tela muda no meio da animação, quando o painel cobre tudo.
@@ -387,14 +445,15 @@ export function App() {
       <Suspense fallback={null}>
       <div className="app">
         <Boasvindas
+          cidade={filtros.cidade}
           bairro={filtros.bairro}
-          onBairro={escolherBairro}
+          onLocal={escolherLocalDoFiltro}
           onEntrar={entrar}
           onBairroRapido={(slug) => {
-            const b = bairroPorSlug(slug);
+            const b = bairroDoFiltro(null, slug, []);
             mudarTela(true);
             setSelecionadoId(null);
-            mudarFiltros({ bairro: slug, aba: "mapa" });
+            mudarFiltros({ cidade: null, bairro: slug, aba: "mapa" });
             if (b) voarParaBairro(b);
           }}
           eventos={dados.eventos}
@@ -530,7 +589,7 @@ export function App() {
           <div className="mapa-cima">
           <div className="mapa-topo">
             <BuscaLocal rotulo="Buscar bairro, endereço ou lugar" rotuloOculto placeholder="Buscar bairro, endereço ou lugar" onEscolher={escolherLugar} />
-            <SeletorBairro valor={filtros.bairro} onMudar={escolherBairro} oculto />
+            <SeletorCidade cidade={filtros.cidade} bairro={filtros.bairro} eventos={dados.eventos} onMudar={escolherLocalDoFiltro} oculto />
           </div>
           <div className="mapa-acoes">
             <button type="button" className="botao botao--escuro botao--pequeno" aria-expanded={painelRota} onClick={() => setPainelRota((v) => !v)}>
@@ -615,8 +674,13 @@ export function App() {
             onFiltros={(parcial) => {
               mudarFiltros(parcial);
               // Escolher o bairro no Feed também deixa o mapa pronto: ao abrir a aba Mapa ele já está perto das ocorrências.
-              const escolhido = parcial.bairro ? bairroPorSlug(parcial.bairro) : null;
-              if (escolhido) voarParaBairro(escolhido);
+              if (parcial.cidade !== undefined || parcial.bairro !== undefined) {
+                const cidade = parcial.cidade !== undefined ? parcial.cidade : filtros.cidade;
+                const bairro = parcial.bairro !== undefined ? parcial.bairro : parcial.cidade !== undefined ? null : filtros.bairro;
+                const escolhido = bairroDoFiltro(cidade, bairro, dados.eventos);
+                if (escolhido) voarParaBairro(escolhido, cidade);
+                else if (parcial.cidade !== undefined) voarParaCidade(cidadeDoFiltro(cidade));
+              }
             }}
             origem={dados.origem}
             carregando={dados.carregando}

@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { haQuanto, horaDoRio, type Evento } from "@/lib/eventos";
-import { bairroPorSlug, maisNovosPrimeiro, slugDoBairro, type Aba } from "@/lib/filtros";
+import { bairroPorSlug, localDoEvento, maisNovosPrimeiro, slugDoBairro, type Aba } from "@/lib/filtros";
 import { distanciaKm } from "@/lib/geo";
 import { MODOS, type ModoId } from "@/lib/modos";
 import { quandoOcioso } from "@/lib/ocioso";
@@ -15,7 +15,8 @@ import { Logotipo } from "./celular/Logotipo";
 import { AparelhoDemo } from "./AparelhoDemo";
 import { Icone, IconeConfianca } from "./icones";
 import { Veiculo } from "./Veiculo";
-import { SeletorBairro } from "./SeletorBairro";
+import { SeletorCidade } from "./SeletorCidade";
+import { CAPITAL } from "@/lib/municipios";
 
 /* ---------- Letreiro de LED (matriz de pontos, como o painel do ônibus) ---------- */
 
@@ -353,8 +354,9 @@ function distanciaEscrita(km: number): string {
 }
 
 interface Props {
+  cidade: string | null;
   bairro: string | null;
-  onBairro: (slug: string | null) => void;
+  onLocal: (cidade: string | null, bairro: string | null) => void;
   onEntrar: (aba: Aba) => void;
   /** Escolhe o bairro e abre o mapa já com zoom nele. */
   onBairroRapido: (slug: string) => void;
@@ -373,7 +375,7 @@ interface Props {
 }
 
 /** Primeira tela: o mapa só carrega depois que a pessoa escolhe entrar. */
-export function Boasvindas({ bairro, onBairro, onEntrar, onBairroRapido, eventos, agora, onVerNoMapa, modo, onModo, localizacao, onAbrirConta, carregando, exemplo }: Props) {
+export function Boasvindas({ cidade, bairro, onLocal, onEntrar, onBairroRapido, eventos, agora, onVerNoMapa, modo, onModo, localizacao, onAbrirConta, carregando, exemplo }: Props) {
   const [tema, alternarTema] = useTema();
   const noSubsolo = modo === "metro";
   // Carregamento preguiçoso: a imagem do subsolo só é baixada quando alguém passa o mouse no metrô, escolhe o metrô ou com o navegador ocioso.
@@ -400,6 +402,8 @@ export function Boasvindas({ bairro, onBairro, onEntrar, onBairroRapido, eventos
   const bairrosEmAlta = useMemo(() => {
     const mapa = new Map<string, { nome: string; slug: string; n: number; tipos: EventoTipo[] }>();
     for (const e of eventos) {
+      // A lista de bairros em alta é da capital; as outras cidades escolhem pelo seletor.
+      if (e.municipio !== CAPITAL.nome) continue;
       const slug = slugDoBairro(e.bairro);
       if (!bairroPorSlug(slug)) continue;
       const atual = mapa.get(slug) ?? { nome: e.bairro, slug, n: 0, tipos: [] };
@@ -576,7 +580,7 @@ export function Boasvindas({ bairro, onBairro, onEntrar, onBairroRapido, eventos
               </p>
               <div className="bv-hero__acoes">
                 <div className="bv-hero__bairro">
-                  <SeletorBairro valor={bairro} onMudar={onBairro} />
+                  <SeletorCidade cidade={cidade} bairro={bairro} eventos={eventos} onMudar={onLocal} />
                 </div>
                 <button type="button" className="botao botao--led" onClick={() => onEntrar("mapa")}>
                   <Icone id="mapa" />
@@ -637,7 +641,7 @@ export function Boasvindas({ bairro, onBairro, onEntrar, onBairroRapido, eventos
                   {faixa.map((e) => (
                     <span className="ticker__item" key={`${copia}-${e.id}`} style={{ ["--cor" as string]: COR_CATEGORIA[e.categoria] }}>
                       <i className="ticker__ponto" />
-                      {TIPOS[e.tipo].rotulo} · {e.bairro} · {agora ? haQuanto(e.inicio, agora) : horaDoRio(e.inicio)}
+                      {TIPOS[e.tipo].rotulo} · {localDoEvento(e)} · {agora ? haQuanto(e.inicio, agora) : horaDoRio(e.inicio)}
                     </span>
                   ))}
                 </div>

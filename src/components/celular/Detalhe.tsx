@@ -1,5 +1,6 @@
 "use client";
 
+import { localDoEvento } from "@/lib/filtros";
 import { useState } from "react";
 import { enviarReporte } from "@/lib/api";
 import { obterDispositivo } from "@/lib/dispositivo";
@@ -74,7 +75,7 @@ export function Detalhe({ evento, agora, onVoltar, onVerNoMapa, onConfirmado }: 
             {agora ? ` · ${haQuanto(evento.inicio, agora)}` : ""}
           </li>
           <li>
-            <Icone id="local" /> {evento.bairro}
+            <Icone id="local" /> {localDoEvento(evento)}
           </li>
           <li>
             <Icone id="rota" /> Sai do mapa às {horaDoRio(evento.expira_em)}

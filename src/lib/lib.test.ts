@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import { normalizar, resolverBairro } from "./bairros";
 import { listarOcorrencias } from "./api";
 import { estaAtivo, eventosExemplo, horaDoRio, lerLinhaDoBanco } from "./eventos";
-import { FILTROS_PADRAO, filtrarEventos, lerFiltros, maisNovosPrimeiro, paraQuery, slugDoBairro } from "./filtros";
+import { FILTROS_PADRAO, bairrosDaCidade, cidadeInicial, localDoEvento, filtrarEventos, lerFiltros, maisNovosPrimeiro, paraQuery, slugDoBairro } from "./filtros";
+import { CAPITAL, municipioPorNome } from "./municipios";
 import { dentroDoRetanguloDoEstado, distanciaAoSegmentoKm, distanciaKm } from "./geo";
 import { caminhoParaLinha, circuloPoligono, eventosParaPontos, nomeDoBalao, pontoNoCaminho, rumoEntre } from "./mapa-dados";
 import { MODOS } from "./modos";
@@ -72,17 +73,37 @@ describe("filtros na URL", () => {
 
   it("lê aba, bairro e tipos; valor estranho cai no padrão", () => {
     expect(lerFiltros(params("aba=feed&bairro=tijuca&tipos=chuva,buraco"))).toEqual({
-      aba: "feed", bairro: "tijuca", tipos: ["chuva", "buraco"],
+      aba: "feed", cidade: null, bairro: "tijuca", tipos: ["chuva", "buraco"],
     });
     expect(lerFiltros(params("aba=x&bairro=<script>&tipos=hack,chuva,chuva"))).toEqual({
-      aba: "mapa", bairro: null, tipos: ["chuva"],
+      aba: "mapa", cidade: null, bairro: null, tipos: ["chuva"],
     });
+  });
+
+  it("link antigo ?bairro=tijuca continua valendo: cidade vazia é a capital e só mostra a Tijuca dela", () => {
+    const f = lerFiltros(params("bairro=tijuca"));
+    expect(f).toMatchObject({ cidade: null, bairro: "tijuca" });
+    const todos = eventosExemplo(AGORA);
+    const outra = { ...todos[0], id: "x", municipio: "Niterói", bairro: "Tijuca" };
+    const r = filtrarEventos([...todos, outra], f);
+    expect(r.length).toBeGreaterThan(0);
+    expect(r.every((e) => e.municipio === CAPITAL.nome && e.bairro === "Tijuca")).toBe(true);
+  });
+
+  it("cidade na URL: ida e volta com o bairro, e cidade inventada cai na capital", () => {
+    const f = { aba: "mapa" as const, cidade: "niteroi", bairro: "icarai", tipos: [] };
+    expect(paraQuery(f, false)).toBe("cidade=niteroi&bairro=icarai");
+    expect(lerFiltros(params("cidade=niteroi&bairro=icarai"))).toMatchObject({ cidade: "niteroi", bairro: "icarai" });
+    expect(lerFiltros(params("cidade=xpto")).cidade).toBeNull();
+    expect(lerFiltros(params("cidade=<script>")).cidade).toBeNull();
+    // A capital não precisa aparecer na URL: é o padrão.
+    expect(lerFiltros(params("cidade=rio-de-janeiro")).cidade).toBeNull();
   });
 
   it("ida e volta da query e padrão vazio", () => {
     expect(paraQuery(FILTROS_PADRAO)).toBe("aba=mapa");
     expect(paraQuery(FILTROS_PADRAO, false)).toBe("");
-    const f = { aba: "feed" as const, bairro: "tijuca", tipos: ["chuva" as const] };
+    const f = { aba: "feed" as const, cidade: null, bairro: "tijuca", tipos: ["chuva" as const] };
     expect(lerFiltros(params(paraQuery(f)))).toEqual(f);
     // Na tela inicial a aba sai da URL (recarregar não pode pular para o Feed), mas bairro e tipos ficam.
     expect(paraQuery(f, false)).toBe("bairro=tijuca&tipos=chuva");
@@ -90,13 +111,49 @@ describe("filtros na URL", () => {
 
   it("filtra por bairro e tipo, e ordena do mais novo", () => {
     const todos = eventosExemplo(AGORA);
-    const chuva = filtrarEventos(todos, { bairro: null, tipos: ["chuva"] });
+    const chuva = filtrarEventos(todos, { cidade: null, bairro: null, tipos: ["chuva"] });
     expect(chuva.length).toBeGreaterThan(0);
     expect(chuva.every((e) => e.tipo === "chuva")).toBe(true);
     const b = todos[0].bairro;
-    expect(filtrarEventos(todos, { bairro: slugDoBairro(b), tipos: [] }).every((e) => e.bairro === b)).toBe(true);
+    expect(filtrarEventos(todos, { cidade: null, bairro: slugDoBairro(b), tipos: [] }).every((e) => e.bairro === b)).toBe(true);
     const ord = maisNovosPrimeiro(todos).map((e) => Date.parse(e.inicio));
     expect([...ord].sort((x, y) => y - x)).toEqual(ord);
+  });
+});
+
+describe("cidade e bairros do seletor", () => {
+  const base = eventosExemplo(AGORA)[0];
+  const em = (municipio: string, bairro: string) => ({ ...base, id: `${municipio}-${bairro}`, municipio, bairro });
+  const niteroi = municipioPorNome("Niterói")!;
+
+  it("filtra pela cidade e, se houver, pelo bairro", () => {
+    const lista = [em("Niterói", "Icaraí"), em("Niterói", "Centro"), em("Macaé", "Macaé"), em("Rio de Janeiro", "Tijuca")];
+    expect(filtrarEventos(lista, { cidade: "niteroi", bairro: null, tipos: [] })).toHaveLength(2);
+    expect(filtrarEventos(lista, { cidade: "niteroi", bairro: "icarai", tipos: [] }).map((e) => e.bairro)).toEqual(["Icaraí"]);
+    expect(filtrarEventos(lista, { cidade: "macae", bairro: null, tipos: [] })).toHaveLength(1);
+    expect(filtrarEventos(lista, { cidade: null, bairro: null, tipos: [] }).map((e) => e.bairro)).toEqual(["Tijuca"]);
+  });
+
+  it("bairros: a capital usa a lista fixa; as outras, os bairros com ocorrência, em ordem alfabética e sem repetir", () => {
+    const lista = [em("Niterói", "Icaraí"), em("Niterói", "Centro"), em("Niterói", "Icaraí"), em("Macaé", "Macaé")];
+    expect(bairrosDaCidade(lista, niteroi)).toEqual(["Centro", "Icaraí"]);
+    const capital = bairrosDaCidade([], CAPITAL);
+    expect(capital.length).toBeGreaterThan(30);
+    expect(capital).toContain("Tijuca");
+  });
+
+  it("rótulo do local: capital só o bairro; outras cidades 'Bairro · Cidade' (ou só a cidade quando o bairro é ela)", () => {
+    expect(localDoEvento(em("Rio de Janeiro", "Tijuca"))).toBe("Tijuca");
+    expect(localDoEvento(em("Niterói", "Icaraí"))).toBe("Icaraí · Niterói");
+    expect(localDoEvento(em("Macaé", "Macaé"))).toBe("Macaé");
+  });
+
+  it("cidade inicial: sem localização, erro ou fora do estado é a capital; dentro de Niterói é Niterói", () => {
+    expect(cidadeInicial(null)).toBe(CAPITAL);
+    expect(cidadeInicial({ situacao: "fora-do-estado" })).toBe(CAPITAL);
+    expect(cidadeInicial({ situacao: "sem-bairro" })).toBe(CAPITAL);
+    const dentro = { situacao: "dentro" as const, municipio: niteroi, bairro: { nome: "Niterói", lat: niteroi.lat, lng: niteroi.lng }, slug: niteroi.slug, distanciaKm: 1 };
+    expect(cidadeInicial(dentro)).toBe(niteroi);
   });
 });
 

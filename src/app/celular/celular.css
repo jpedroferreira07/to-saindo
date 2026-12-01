@@ -482,6 +482,43 @@
   display: block;
   min-width: 0;
 }
+/* Seletor de cidade e bairro no formato de pílula: dois campos lado a lado e a lista de cidades por baixo, na largura toda. */
+.seletor-cidade--celular {
+  position: relative;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px;
+}
+.seletor-cidade--so-cidade {
+  grid-template-columns: minmax(0, 1fr);
+}
+.cel-topo__botoes .cel-seletor {
+  flex: 0 1 112px;
+  min-width: 96px;
+}
+.seletor-cidade--celular .campo {
+  margin-top: 0;
+}
+.seletor-cidade--celular [hidden] {
+  display: none;
+}
+.seletor-cidade--celular .seletor-cidade__cidade {
+  position: static;
+}
+.seletor-cidade--celular .campo input,
+.seletor-cidade--celular .campo select {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: var(--raio-pilula);
+  border: 1px solid var(--cor-borda);
+  background-color: var(--cor-superficie);
+  font: var(--texto-botao);
+  text-overflow: ellipsis;
+}
+.seletor-cidade--celular .seletor-cidade__lista {
+  inset: calc(100% + 4px) 0 auto;
+  min-width: 0;
+  margin: 0;
+}
 .cel-topo__botoes .cel-seletor select {
   width: 100%;
   padding: 0 28px 0 12px;

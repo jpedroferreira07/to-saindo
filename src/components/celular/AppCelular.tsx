@@ -5,7 +5,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Lugar, Rota } from "@/lib/api";
 import { BAIRROS } from "@/lib/bairros";
 import type { Evento } from "@/lib/eventos";
-import { bairroPorSlug, filtrarEventos, maisNovosPrimeiro, slugDoBairro } from "@/lib/filtros";
+import { bairroDoFiltro, cidadeDoFiltro, filtrarEventos, maisNovosPrimeiro, slugDoBairro } from "@/lib/filtros";
+import { CAPITAL, type Municipio } from "@/lib/municipios";
+import { SeletorCidade } from "../SeletorCidade";
 import { dentroDoRetanguloDoEstado, type LatLng } from "@/lib/geo";
 import { LISTA_TIPOS, TIPOS, type EventoTipo } from "@/lib/tipos";
 import { descricaoDoLocal, useEnderecoDoPonto } from "@/lib/useEnderecoDoPonto";
@@ -39,6 +41,7 @@ type Folha = null | "reportar" | "rota";
 export function AppCelular() {
   const dados = useOcorrencias();
   const [aba, setAba] = useState<Aba>("mapa");
+  const [cidade, setCidade] = useState<string | null>(null);
   const [bairro, setBairro] = useState<string | null>(null);
   const [tipos, setTipos] = useState<EventoTipo[]>([]);
   const [selecionadoId, setSelecionadoId] = useState<string | null>(null);
@@ -68,8 +71,9 @@ export function AppCelular() {
   const lista = useRef<HTMLDivElement>(null);
 
   const voar = useCallback((lat: number, lng: number, zoom?: number) => setVoo({ lat, lng, zoom, chave: ++seqVoo.current }), []);
-  const filtrados = useMemo(() => maisNovosPrimeiro(filtrarEventos(dados.eventos, { bairro, tipos })), [dados.eventos, bairro, tipos]);
-  const bairroAtual = bairroPorSlug(bairro);
+  const filtrados = useMemo(() => maisNovosPrimeiro(filtrarEventos(dados.eventos, { cidade, bairro, tipos })), [dados.eventos, cidade, bairro, tipos]);
+  const cidadeAtual = cidadeDoFiltro(cidade);
+  const bairroAtual = bairroDoFiltro(cidade, bairro, dados.eventos);
   const selecionado = dados.eventos.find((e) => e.id === selecionadoId) ?? null;
   const detalhe = dados.eventos.find((e) => e.id === detalheId) ?? null;
   // Enquanto a pessoa arrasta o alfinete vale o centro do mapa; depois, o local já escolhido.
@@ -91,16 +95,35 @@ export function AppCelular() {
     lista.current?.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  function escolherBairro(slug: string | null) {
+  /** Abre o mapa na cidade: enquadra o centro dela (a capital é maior, então aproxima menos). */
+  function voarParaCidade(m: Municipio) {
+    voar(m.lat, m.lng, m.ibge === CAPITAL.ibge ? 10.8 : 12);
+  }
+
+  /** Cidade e bairro mudam juntos (trocar de cidade zera o bairro) e o mapa vai para o que foi escolhido. */
+  function escolherLocalDoFiltro(novaCidade: string | null, slug: string | null) {
+    setCidade(novaCidade);
     setBairro(slug);
     setSelecionadoId(null);
-    const b = bairroPorSlug(slug);
+    const b = bairroDoFiltro(novaCidade, slug, dados.eventos);
     if (b) voar(b.lat, b.lng, 13.6);
+    else voarParaCidade(cidadeDoFiltro(novaCidade));
   }
 
   function escolherLugar(l: Lugar) {
     const b = BAIRROS.find((x) => x.nome === l.nome);
-    if (b) setBairro(slugDoBairro(b.nome));
+    if (b) {
+      setCidade(null);
+      setBairro(slugDoBairro(b.nome));
+    } else {
+      // O filtro acompanha o lugar buscado: sem isso o mapa iria para Macaé e a lista seguiria mostrando a capital.
+      void import("@/lib/municipio-do-ponto").then(({ municipioDoPonto }) => {
+        const m = municipioDoPonto(l.lat, l.lng);
+        if (!m) return;
+        setCidade(m.ibge === CAPITAL.ibge ? null : m.slug);
+        setBairro(null);
+      });
+    }
     voar(l.lat, l.lng, b ? 13.6 : 15.5);
   }
 
@@ -183,7 +206,7 @@ export function AppCelular() {
     setLocalReporte(null);
   }
 
-  const resumo = `${filtrados.length} ${filtrados.length === 1 ? "ocorrência ativa" : "ocorrências ativas"}${bairroAtual ? ` em ${bairroAtual.nome}` : " no Rio"}`;
+  const resumo = `${filtrados.length} ${filtrados.length === 1 ? "ocorrência ativa" : "ocorrências ativas"}${bairroAtual && bairroAtual.nome !== cidadeAtual.nome ? ` em ${bairroAtual.nome}, ${cidadeAtual.nome}` : ` em ${cidadeAtual.nome}`}`;
   const semServidor = dados.origem === "exemplo" && !dados.carregando;
 
   const botaoReportar = (
@@ -193,18 +216,10 @@ export function AppCelular() {
     </button>
   );
 
-  const seletorBairro = (
-    <label className="cel-seletor">
-      <span className="so-leitor">Bairro</span>
-      <select value={bairro ?? ""} onChange={(e) => escolherBairro(e.target.value || null)}>
-        <option value="">Cidade toda</option>
-        {BAIRROS.map((b) => (
-          <option key={b.nome} value={slugDoBairro(b.nome)}>
-            {b.nome}
-          </option>
-        ))}
-      </select>
-    </label>
+  const seletorBairro = (somenteCidade: boolean) => (
+    <div className="cel-seletor">
+      <SeletorCidade cidade={cidade} bairro={bairro} eventos={dados.eventos} onMudar={escolherLocalDoFiltro} oculto variante="celular" somenteCidade={somenteCidade} />
+    </div>
   );
 
   return (
@@ -248,7 +263,7 @@ export function AppCelular() {
               <Busca rotulo="Buscar bairro, endereço ou lugar" placeholder="Bairro, endereço ou lugar" onEscolher={escolherLugar} />
             </div>
             <div className="cel-topo__botoes">
-              {seletorBairro}
+              {seletorBairro(true)}
               <button type="button" className="cel-pilula" onClick={() => setFolha("rota")}>
                 <Icone id="rota" />
                 <span className="cel-pilula__texto">Como chegar</span>
@@ -345,7 +360,7 @@ export function AppCelular() {
       <section className="cel-aba cel-feed" hidden={aba !== "feed"} aria-label="Feed">
         <header className="cel-cabecalho">
           <Logotipo className="cel-logo" />
-          {seletorBairro}
+          {seletorBairro(false)}
         </header>
         <fieldset className="cel-filtros">
           <legend className="so-leitor">Filtrar por tipo</legend>
@@ -393,14 +408,14 @@ export function AppCelular() {
               <span className="cel-estado__icone">
                 <Icone id="conf-oficial" />
               </span>
-              <h2 className="cel-subtitulo">Nenhuma ocorrência ativa {bairroAtual ? `em ${bairroAtual.nome}` : "com esses filtros"} agora.</h2>
+              <h2 className="cel-subtitulo">Nenhuma ocorrência ativa {bairroAtual ? `em ${bairroAtual.nome}` : `em ${cidadeAtual.nome}`} agora.</h2>
               <p className="cel-apoio">Quando algo for registrado, aparece aqui com fonte e horário.</p>
               <button
                 type="button"
                 className="cel-botao cel-botao--secundario"
                 onClick={() => {
                   setTipos([]);
-                  escolherBairro(null);
+                  escolherLocalDoFiltro(cidade, null);
                 }}
               >
                 Ver a cidade toda

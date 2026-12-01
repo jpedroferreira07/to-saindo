@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { localDoEvento } from "@/lib/filtros";
 import { horaDoRio, haQuanto, type Evento } from "@/lib/eventos";
 import { COR_CATEGORIA_CSS, CONFIANCA_ROTULO, ROTULO_CATEGORIA, TIPOS } from "@/lib/tipos";
 import { Icone, IconeConfianca } from "./icones";
@@ -29,7 +30,7 @@ export function CartaoOcorrencia({ evento, agora, compacto = false, acoes, titul
         </span>
         <Titulo className="cartao__titulo">{evento.titulo}</Titulo>
         <p className="cartao__meta">
-          <span>{evento.bairro}</span>
+          <span>{localDoEvento(evento)}</span>
           <span>
             {agora ? `${haQuanto(evento.inicio, agora)} · ` : ""}registrado às {horaDoRio(evento.inicio)}
           </span>
