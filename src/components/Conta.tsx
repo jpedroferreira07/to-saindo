@@ -289,7 +289,7 @@ function Cadastro({ userId, aoSalvar }: { userId: string; aoSalvar: () => Promis
         <p id={`${id}-cep-info`} className="nota" aria-live="polite">
           {endereco
             ? `${endereco.logradouro || "Endereço do CEP"}, ${endereco.bairro}${endereco.aproximado ? " (localização aproximada: usamos o centro do bairro)" : ""}`
-            : "Só atendemos a cidade do Rio de Janeiro."}
+            : "Atendemos o estado do Rio de Janeiro: informe o CEP de qualquer cidade do estado."}
         </p>
       </div>
       <div className="campo">

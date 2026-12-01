@@ -1,4 +1,5 @@
 import { BAIRROS, normalizar, type Bairro } from "./bairros";
+import { CAPITAL, MUNICIPIOS, type Municipio } from "./municipios";
 import { estaAtivo, haQuanto, type Evento } from "./eventos";
 import { maisNovosPrimeiro } from "./filtros";
 import { TIPOS, type Categoria, type EventoTipo } from "./tipos";
@@ -55,13 +56,23 @@ function bairroNaPergunta(t: string): Bairro | null {
   return null;
 }
 
+const INDICE_CIDADES = MUNICIPIOS.filter((m) => m.ibge !== CAPITAL.ibge)
+  .map((municipio) => ({ municipio, padrao: new RegExp(`\\b${normalizar(municipio.nome)}\\b`) }))
+  .sort((a, b) => b.municipio.nome.length - a.municipio.nome.length);
+
+/** Cidade citada na pergunta, fora a capital (o nome mais longo ganha: "Rio das Ostras" antes de "Rio"). */
+function cidadeNaPergunta(t: string): Municipio | null {
+  return INDICE_CIDADES.find((c) => c.padrao.test(t))?.municipio ?? null;
+}
+
 function plural(n: number, um: string, varios: string): string {
   return `${n} ${n === 1 ? um : varios}`;
 }
 
 function linha(e: Evento, agora: Date): string {
   const conf = e.confianca === "oficial" ? "oficial" : e.confianca === "confirmado" ? "confirmado" : "não confirmado";
-  return `• ${e.titulo} — ${e.bairro}, ${haQuanto(e.inicio, agora)} (${e.fonte}, ${conf}${e.exemplo ? ", exemplo" : ""})`;
+  const onde = e.municipio === CAPITAL.nome || e.bairro === e.municipio ? e.bairro : `${e.bairro}, ${e.municipio}`;
+  return `• ${e.titulo} — ${onde}, ${haQuanto(e.inicio, agora)} (${e.fonte}, ${conf}${e.exemplo ? ", exemplo" : ""})`;
 }
 
 function listar(eventos: Evento[], agora: Date, max = 4): string {
@@ -90,7 +101,7 @@ const SOBRE_APP: ReadonlyArray<{ padrao: RegExp; texto: string }> = [
   {
     padrao: /\b(fonte|fontes|de onde|origem|dados)\b/,
     texto:
-      "As ocorrências vêm do Alerta Rio (chuva), do Fogo Cruzado (tiroteios), de notícias com link e de reportes de quem usa o app. Toda ocorrência mostra a fonte e o horário.",
+      "As ocorrências vêm do Alerta Rio e do Cemaden (chuva), do Fogo Cruzado (tiroteios), de notícias de jornais do estado com link e de reportes de quem usa o app. Toda ocorrência mostra a fonte e o horário.",
   },
   {
     padrao: /\b(rota|como chegar|chegar|ir de|ir para|trajeto|caminho)\b/,
@@ -110,7 +121,7 @@ const SOBRE_APP: ReadonlyArray<{ padrao: RegExp; texto: string }> = [
   {
     padrao: /\b(o que e|como funciona|para que serve|sobre o app|quem fez|tô saindo|to saindo)\b/,
     texto:
-      "O Tô saindo mostra o que está acontecendo no Rio agora — tiroteio, trânsito, chuva, alagamento, árvore caída e mais — no mapa e no feed, sempre com fonte, horário e confiança. Também traça a rota de A até B e avisa o que tem no caminho.",
+      "O Tô saindo mostra o que está acontecendo no estado do Rio de Janeiro agora — tiroteio, trânsito, chuva, alagamento, árvore caída e mais — no mapa e no feed, sempre com fonte, horário e confiança. Também traça a rota de A até B e avisa o que tem no caminho.",
   },
 ];
 
@@ -126,16 +137,19 @@ export function responder(pergunta: string, todos: readonly Evento[], agora: Dat
   if (/\b(obrigad|valeu|brigad)/.test(t)) return { texto: "Por nada! Boa saída e se cuida." };
 
   const ativos = maisNovosPrimeiro(todos.filter((e) => estaAtivo(e, agora)));
-  const bairro = bairroNaPergunta(t);
+  // A cidade vem antes do bairro: "Centro de Niterói" é Niterói, não o Centro da capital.
+  const cidade = cidadeNaPergunta(t);
+  const bairro = cidade ? null : bairroNaPergunta(t);
   const tipos = PALAVRAS_TIPO.filter((p) => p.padrao.test(t)).flatMap((p) => p.tipos);
   const categoria = tipos.length === 0 ? PALAVRAS_CATEGORIA.find((c) => c.padrao.test(t))?.categoria : undefined;
   const sobreFeed =
     bairro !== null ||
+    cidade !== null ||
     tipos.length > 0 ||
     /\b(agora|hoje|acontecendo|ocorrencia|ocorrencias|novidade|novidades|ultim|recente|feed|noticia|noticias|quantas|quantos|alerta|alertas|perigo|seguro|segura|tranquil|resumo)/.test(t);
 
   // Perguntas sobre o app têm prioridade quando não citam bairro nem tipo de ocorrência.
-  if (!bairro && tipos.length === 0) {
+  if (!bairro && !cidade && tipos.length === 0) {
     const sobre = SOBRE_APP.find((s) => s.padrao.test(t));
     if (sobre) return { texto: sobre.texto };
   }
@@ -149,11 +163,12 @@ export function responder(pergunta: string, todos: readonly Evento[], agora: Dat
   }
 
   let filtrados = ativos;
-  if (bairro) filtrados = filtrados.filter((e) => normalizar(e.bairro) === normalizar(bairro.nome));
+  if (cidade) filtrados = filtrados.filter((e) => e.municipio === cidade.nome);
+  if (bairro) filtrados = filtrados.filter((e) => e.municipio === CAPITAL.nome && normalizar(e.bairro) === normalizar(bairro.nome));
   if (tipos.length > 0) filtrados = filtrados.filter((e) => tipos.includes(e.tipo));
   else if (categoria) filtrados = filtrados.filter((e) => e.categoria === categoria);
 
-  const onde = bairro ? ` em ${bairro.nome}` : " no Rio";
+  const onde = cidade ? ` em ${cidade.nome}` : bairro ? ` em ${bairro.nome}` : " no estado do Rio de Janeiro";
   const oQue =
     tipos.length > 0 ? tipos.map((x) => TIPOS[x].rotulo.toLowerCase()).join(" ou ") : categoria ? `ocorrência de ${categoria === "seguranca" ? "segurança" : categoria}` : "ocorrência";
   const perguntaSeguranca = /\b(seguro|segura|tranquil|perigo|perigoso|posso sair|posso ir)/.test(t);

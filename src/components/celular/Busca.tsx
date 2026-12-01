@@ -13,7 +13,7 @@ interface Props {
   atalho?: { rotulo: string; acao: () => void };
 }
 
-/** Campo de busca de bairro, endereço ou lugar, sempre dentro do Rio (lista local primeiro, depois o geocodificador). */
+/** Campo de busca de bairro, endereço ou lugar, sempre dentro do estado do Rio de Janeiro (lista local primeiro, depois o geocodificador). */
 export function Busca({ rotulo, placeholder, valorInicial = "", onEscolher, atalho }: Props) {
   const id = useId();
   const [texto, setTexto] = useState(valorInicial);
@@ -86,7 +86,7 @@ export function Busca({ rotulo, placeholder, valorInicial = "", onEscolher, atal
             </li>
           )}
           {buscando && <li className="cel-busca__vazio">Buscando…</li>}
-          {!buscando && texto.trim().length >= 2 && lista.length === 0 && <li className="cel-busca__vazio">Nada encontrado no Rio com esse nome.</li>}
+          {!buscando && texto.trim().length >= 2 && lista.length === 0 && <li className="cel-busca__vazio">Nada encontrado no estado do Rio com esse nome.</li>}
           {lista.map((l) => (
             <li key={`${l.nome}-${l.lat}-${l.lng}`}>
               <button type="button" className="cel-busca__opcao" onClick={() => escolher(l)}>

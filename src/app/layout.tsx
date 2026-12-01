@@ -8,9 +8,9 @@ import { SCRIPT_TEMA_INICIAL } from "@/lib/tema-script";
 const doto = Doto({ subsets: ["latin", "latin-ext"], weight: "900", variable: "--fonte-led", display: "swap" });
 const sora = Sora({ subsets: ["latin", "latin-ext"], weight: ["400", "600", "800"], variable: "--fonte-texto", display: "swap" });
 
-const TITULO = "Tô saindo: o que está acontecendo no Rio agora, no mapa e no feed";
+const TITULO = "Tô saindo: o que está acontecendo no estado do Rio agora, no mapa e no feed";
 const DESCRICAO =
-  "Mapa colaborativo do Rio de Janeiro: trânsito, chuva, tiroteio, assalto, árvore caída, luz queimada e mais, com rota de A até B e reportes conferidos por um agente de IA. Toda ocorrência vem com fonte, horário e confiança.";
+  "Mapa colaborativo do estado do Rio de Janeiro (capital, Baixada, Niterói, interior e litoral): trânsito, chuva, tiroteio, assalto, árvore caída, luz queimada e mais, com rota de A até B e reportes conferidos por um agente de IA. Toda ocorrência vem com fonte, horário e confiança.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),
@@ -19,13 +19,13 @@ export const metadata: Metadata = {
   applicationName: "Tô saindo",
   manifest: "/manifest.webmanifest",
   openGraph: {
-    title: "Tô saindo: o que está acontecendo no Rio agora",
+    title: "Tô saindo: o que está acontecendo no estado do Rio agora",
     description: DESCRICAO,
     locale: "pt_BR",
     type: "website",
     siteName: "Tô saindo",
   },
-  twitter: { card: "summary_large_image", title: "Tô saindo: o que está acontecendo no Rio agora", description: DESCRICAO },
+  twitter: { card: "summary_large_image", title: "Tô saindo: o que está acontecendo no estado do Rio agora", description: DESCRICAO },
   robots: { index: true, follow: true },
 };
 

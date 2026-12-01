@@ -1,6 +1,6 @@
 # Tô saindo
 
-Mapa colaborativo do Rio de Janeiro que mostra o que está acontecendo em cada bairro (tiroteio, assalto, trânsito, acidente, transporte, chuva, alagamento, árvore caída, luz queimada, buraco) e avisa a hora de sair de casa. Agentes de IA conferem os reportes das pessoas, planejam o trajeto do dia e respondem perguntas, sempre com fonte, horário e nível de confiança.
+Mapa colaborativo do estado do Rio de Janeiro (capital, Baixada, Niterói, interior e litoral) que mostra o que está acontecendo em cada cidade e bairro (tiroteio, assalto, trânsito, acidente, transporte, chuva, alagamento, árvore caída, luz queimada, buraco) e avisa a hora de sair de casa. Agentes de IA conferem os reportes das pessoas, planejam o trajeto do dia e respondem perguntas, sempre com fonte, horário e nível de confiança.
 
 **Deploy:** https://to-saindo.vercel.app
 
@@ -17,7 +17,7 @@ Mapa colaborativo do Rio de Janeiro que mostra o que está acontecendo em cada b
 
 ## Problema
 
-**Quem tem a dor:** quem mora ou circula no Rio e precisa decidir se, quando e por onde sair: quem vai ao trabalho de carro, moto, bike, ônibus, BRT, metrô, VLT, trem ou barca.
+**Quem tem a dor:** quem mora ou circula no estado do Rio de Janeiro e precisa decidir se, quando e por onde sair: quem vai ao trabalho de carro, moto, bike, ônibus, BRT, metrô, VLT, trem ou barca.
 
 **Como resolve hoje:** antes de sair, a pessoa abre vários apps (mapa, clima, tiroteios, notícias) e grupos de WhatsApp do bairro. A informação vem espalhada, sem horário e sem fonte, e boa parte é boato ou repetição. Zeladoria (árvore caída, luz queimada, buraco) quase nunca aparece em lugar nenhum.
 
@@ -27,7 +27,7 @@ Mapa colaborativo do Rio de Janeiro que mostra o que está acontecendo em cada b
 
 Um app web (instalável no celular como PWA) com:
 
-1. **Mapa e Feed** com as ocorrências ativas do Rio, vindas de fontes oficiais (Alerta Rio), de dados reconhecidos (Fogo Cruzado), de notícias e de reportes das pessoas. Filtro por tipo, por bairro e "perto de mim".
+1. **Mapa e Feed** com as ocorrências ativas do estado do Rio de Janeiro, vindas de fontes oficiais (Alerta Rio na capital, Cemaden nas outras cidades), de dados reconhecidos (Fogo Cruzado), de jornais de todo o estado e de reportes das pessoas. Filtro por cidade (os 92 municípios), por bairro, por tipo e "perto de mim".
 2. **Reportar:** qualquer pessoa marca no mapa o que viu. O reporte entra como "não confirmado" e o **agente de triagem** classifica, reescreve sem dados pessoais e decide publicar ou recusar.
 3. **Como chegar:** rota de A até B pelas ruas, com as ocorrências a até 500 m do caminho.
 4. **Seu trajeto de hoje:** a pessoa cria uma conta e cadastra rotas padrão (ex.: Casa → Trabalho, chegar às 8h, de segunda a sexta). Antes do horário, o **agente de rotas** analisa o caminho, compara alternativas e manda uma **notificação push** com a hora de sair, o caminho e o porquê.
@@ -47,7 +47,7 @@ Regras que valem em tudo: toda ocorrência mostra fonte, horário e confiança (
 
 **Com conta (rotina diária):**
 1. Toque no ícone de pessoa e crie uma conta com e-mail e senha.
-2. Informe nome e CEP (só endereços da cidade do Rio) e crie a rota Casa → Trabalho com a hora de chegada.
+2. Informe nome e CEP (endereços de qualquer cidade do estado do Rio de Janeiro) e crie a rota Casa → Trabalho com a hora de chegada.
 3. Permita as notificações quando o app pedir (no iPhone, só com o app instalado na tela inicial; no Android funciona direto no Chrome).
 4. Na demo, o time força uma rodada do worker (`npm run worker:uma-vez`) e o celular recebe o push "Saia às 7h05 pela ..., porque ...". O mesmo texto aparece no cartão **Seu trajeto de hoje**.
 
@@ -95,7 +95,7 @@ O servidor revisa o que o agente entrega: os números (hora de sair, duração, 
 **Plano B por regra** (`worker/regra.ts`): se o agente falhar, estourar o tempo ou o login for bloqueado, o worker escolhe a rota mais rápida que evita ocorrências graves num raio de 500 m, com folga fixa, e o push sai do mesmo jeito. A recomendação grava quem a gerou (`agente` ou `regra`).
 
 **2. Agente de triagem** (`worker/triagem.ts`)
-A rota `/api/reportes` aplica as regras fixas (texto de 5 a 280 caracteres, ponto dentro do Rio, limite de 5 reportes por aparelho a cada 10 min e por IP, junção de reportes iguais a até ~300 m nas últimas 2 h) e publica o reporte como "não confirmado", com título neutro e **sem o texto livre**. O agente de triagem lê os pendentes e decide `publicar` ou `recusar`: corrige o tipo, escreve um título neutro, reescreve a descrição removendo nomes, placas, telefones e qualquer descrição física de suspeito, e dá a severidade. Recusa ofensa, spam, piada ou acusação a pessoa identificável, com um motivo educado. Só depois da triagem a descrição aparece no app.
+A rota `/api/reportes` aplica as regras fixas (texto de 5 a 280 caracteres, ponto dentro do estado do Rio de Janeiro, limite de 5 reportes por aparelho a cada 10 min e por IP, junção de reportes iguais a até ~300 m nas últimas 2 h) e publica o reporte como "não confirmado", com título neutro e **sem o texto livre**. O agente de triagem lê os pendentes e decide `publicar` ou `recusar`: corrige o tipo, escreve um título neutro, reescreve a descrição removendo nomes, placas, telefones e qualquer descrição física de suspeito, e dá a severidade. Recusa ofensa, spam, piada ou acusação a pessoa identificável, com um motivo educado. Só depois da triagem a descrição aparece no app.
 
 **3. Agente assistente** (`worker/assistente.ts`)
 Responde perguntas da aba Assistente usando só as ocorrências ativas do feed como contexto. Nunca diz que um lugar é seguro, avisa quando a ocorrência é de exemplo e entrega a resposta por uma ferramenta (`enviar_resposta`). Pergunta sem resposta em 2 minutos cai na resposta local do app.
@@ -113,7 +113,7 @@ Responde perguntas da aba Assistente usando só as ocorrências ativas do feed c
 
 - RLS ligado em todas as tabelas: `events` só tem leitura pública das ocorrências ativas; `reports` nunca é lido pelo navegador; perfil, rotas e inscrições de push só podem ser lidos e alterados pelo próprio dono (`auth.uid()`).
 - Chaves (Supabase service role, OpenRouteService, Fogo Cruzado, VAPID privada) ficam só no servidor e no worker. No navegador, só a URL e a chave pública do Supabase.
-- Toda entrada de API é validada com zod; endereço e CEP restritos à cidade do Rio.
+- Toda entrada de API é validada com zod; endereço e CEP restritos ao estado do Rio de Janeiro.
 - Conta por e-mail e senha no Supabase Auth (a senha não passa pelo nosso código). Sem CPF nem documento. "Apagar minha conta" remove perfil, rotas, inscrições e a conta (`DELETE /api/conta`).
 
 ### Stack
@@ -128,7 +128,7 @@ Cada integrante trabalhou com um assistente de código (Claude Code) na sua part
 
 **Bibliotecas e serviços:** Next.js, React, MapLibre GL, OpenFreeMap (estilo do mapa, © OpenStreetMap contributors), Supabase, `@earendil-works/pi-coding-agent` (SDK do pi), Claude (Anthropic), `typebox`, `zod`, `web-push`, `gsap`, `qrcode`, Vitest, ESLint, Remotion (vídeo da demo).
 
-**Dados e APIs públicas:** Alerta Rio (chuva, `Chuvas.xml`), Fogo Cruzado (API v2, com conta), RSS de notícias, OpenRouteService (rotas), Nominatim/OpenStreetMap (endereços), ViaCEP (CEP), Data.Rio (bairros).
+**Dados e APIs públicas:** Alerta Rio (chuva na capital, `Chuvas.xml`), Cemaden (chuva nas outras cidades, estações pluviométricas do estado), Fogo Cruzado (API v2, com conta, estado inteiro), RSS de jornais regionais (O São Gonçalo, O Fluminense, Enfoco, G1 Região Serrana e Região dos Lagos, Tribuna de Petrópolis, RC24h, Diário do Vale, Terceira Via), buscas do Google Notícias por região e Agência Brasil, IBGE (municípios e malha), OpenRouteService (rotas), Nominatim/OpenStreetMap (endereços), ViaCEP (CEP), Data.Rio (bairros).
 
 **Preparado antes do evento, sem código:** ideia, pesquisa e teste das fontes de dados, direção visual e escolha dos sons de transporte (arquivos com licença livre em `public/sons/`). Todo o código, os prompts e as migrações do banco foram feitos em 28/11.
 
@@ -199,4 +199,4 @@ Em pouco mais de 1 minuto, com narração e legenda, o vídeo mostra como uma pe
 
 ## Atribuições
 
-Mapa © OpenStreetMap contributors, estilo OpenFreeMap. Dados de chuva: Alerta Rio (Prefeitura do Rio). Dados de tiroteios: Instituto Fogo Cruzado. Sons de transporte com licença livre em `public/sons/`.
+Mapa © OpenStreetMap contributors, estilo OpenFreeMap. Dados de chuva: Alerta Rio (Prefeitura do Rio) e Cemaden. Dados de tiroteios: Instituto Fogo Cruzado. Sons de transporte com licença livre em `public/sons/`.

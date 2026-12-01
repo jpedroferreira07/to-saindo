@@ -126,7 +126,7 @@ function elementoDoPonto(letra: string): HTMLElement {
   return el;
 }
 
-/** Mapa do Rio (MapLibre + OpenFreeMap), limitado à cidade, com prédios em 3D. */
+/** Mapa do Rio (MapLibre + OpenFreeMap), limitado ao estado, com prédios em 3D. */
 export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, modo, escolhendoLocal, vista3d, visivel, usuario, tema, onErro, ref }: Props) {
   const caixa = useRef<HTMLDivElement>(null);
   const mapa = useRef<MapaGL | null>(null);
@@ -473,7 +473,7 @@ export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, 
   }, [usuario, pronto]);
 
   return (
-    <div className="mapa" role="region" aria-label="Mapa do Rio de Janeiro com as ocorrências. A lista completa e acessível está na aba Feed.">
+    <div className="mapa" role="region" aria-label="Mapa do estado do Rio de Janeiro com as ocorrências. A lista completa e acessível está na aba Feed.">
       {/* O estilo base do mapa nasce claro e só é recolorido no "load": a tela fica escondida até lá, para o mapa nunca piscar branco. */}
       <div ref={caixa} className={revelado ? "mapa__tela mapa__tela--pronta" : "mapa__tela"} />
       {rota && (modo === "metro" || modo === "barca") && <div key={modo} className={`mapa__clima mapa__clima--${modo}`} aria-hidden="true" />}

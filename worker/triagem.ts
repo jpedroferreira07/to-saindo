@@ -48,9 +48,9 @@ export interface RepositorioTriagem {
   recusar(reporte: ReportePendente, motivo: string): Promise<void>;
 }
 
-const SISTEMA_TRIAGEM = `Você é o agente de triagem de reportes do app "Tô saindo", no Rio de Janeiro. Cada reporte é um texto curto de uma pessoa sobre algo que ela viu na cidade. Sua tarefa: conferir, classificar e salvar UMA triagem com salvar_triagem.
+export const SISTEMA_TRIAGEM = `Você é o agente de triagem de reportes do app "Tô saindo", no estado do Rio de Janeiro. Cada reporte é um texto curto de uma pessoa sobre algo que ela viu na rua, em qualquer cidade do estado. Sua tarefa: conferir, classificar e salvar UMA triagem com salvar_triagem.
 Decida:
-- recusar: ofensa, spam, piada, assunto sem relação com a cidade ou com o ponto marcado, ou acusação a uma pessoa identificável. Informe o motivo em uma frase curta, educada, que a pessoa possa ler.
+- recusar: ofensa, spam, piada, assunto sem relação com o lugar marcado, reporte que fala de lugar fora do estado do Rio de Janeiro (diga, com educação, que o app cobre só o estado), ou acusação a uma pessoa identificável. Informe o motivo em uma frase curta, educada, que a pessoa possa ler.
 - publicar: todo o resto. Na dúvida entre publicar e recusar, publique (o selo continua "não confirmado").
 Se publicar:
 - tipo: um destes: ${LISTA_TIPOS.join(", ")}. Use o tipo escolhido pela pessoa, a não ser que o texto deixe claro que é outro. Use "outro" se nada servir.

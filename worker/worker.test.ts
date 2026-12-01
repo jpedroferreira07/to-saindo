@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Evento } from "../src/lib/eventos";
+import { contexto, SISTEMA_ASSISTENTE } from "./assistente";
+import { SISTEMA_TRIAGEM } from "./triagem";
 import { dataNoRio, horaDeSair, instanteDeChegada, isoDoRio, janelaDeAviso, minutosDoDia, rodaHoje } from "./horario";
 import { escolherRota, montarRecomendacao, textoDaRegra } from "./regra";
 import { RecomendacaoSchema, type RotaCalculada } from "./tipos";
@@ -92,4 +94,21 @@ describe("validação da saída do agente", () => {
     ["duração zero", { duracao_min: 0 }],
     ["folga negativa", { folga_min: -1 }],
   ])("recusa %s", (_n, mudanca) => expect(RecomendacaoSchema.safeParse({ ...ok, ...mudanca }).success).toBe(false));
+});
+
+describe("agentes no estado do Rio de Janeiro", () => {
+  const AGORA = new Date("2026-11-30T10:00:00Z");
+
+  it("o contexto do assistente traz a cidade de cada ocorrência, para não misturar Niterói com a capital", () => {
+    const texto = contexto([evento({ id: "n1", bairro: "Icaraí", municipio: "Niterói" }), evento({ id: "r1" })], AGORA);
+    expect(texto).toContain("| cidade: Niterói | bairro: Icaraí");
+    expect(texto).toContain("| cidade: Rio de Janeiro | bairro: Bonsucesso");
+  });
+
+  it("os prompts falam do estado inteiro; a triagem recusa reporte de fora do estado com motivo educado", () => {
+    expect(SISTEMA_ASSISTENTE).toContain("estado do Rio de Janeiro");
+    expect(SISTEMA_ASSISTENTE).toMatch(/cidade, bairro/);
+    expect(SISTEMA_TRIAGEM).toContain("estado do Rio de Janeiro");
+    expect(SISTEMA_TRIAGEM).toMatch(/fora do estado/i);
+  });
 });

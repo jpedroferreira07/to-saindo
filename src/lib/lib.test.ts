@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { normalizar, resolverBairro } from "./bairros";
 import { listarOcorrencias } from "./api";
+import { responder } from "./assistente";
 import { estaAtivo, eventosExemplo, horaDoRio, lerLinhaDoBanco } from "./eventos";
 import { FILTROS_PADRAO, bairrosDaCidade, cidadeInicial, localDoEvento, filtrarEventos, lerFiltros, maisNovosPrimeiro, paraQuery, slugDoBairro } from "./filtros";
 import { CAPITAL, municipioPorNome } from "./municipios";
@@ -154,6 +155,37 @@ describe("cidade e bairros do seletor", () => {
     expect(cidadeInicial({ situacao: "sem-bairro" })).toBe(CAPITAL);
     const dentro = { situacao: "dentro" as const, municipio: niteroi, bairro: { nome: "Niterói", lat: niteroi.lat, lng: niteroi.lng }, slug: niteroi.slug, distanciaKm: 1 };
     expect(cidadeInicial(dentro)).toBe(niteroi);
+  });
+});
+
+describe("assistente local: cidade na pergunta", () => {
+  const base = eventosExemplo(AGORA)[0];
+  const em = (municipio: string, bairro: string, titulo: string) => ({ ...base, id: titulo, municipio, bairro, titulo, tipo: "acidente" as const, categoria: "mobilidade" as const });
+  const lista = [em("Niterói", "Icaraí", "Acidente em Icaraí"), em("Macaé", "Macaé", "Acidente em Macaé"), em("Rio de Janeiro", "Tijuca", "Acidente na Tijuca")];
+
+  it("'como está Niterói?' lista só as ocorrências de Niterói", () => {
+    const r = responder("como está Niterói?", lista, AGORA);
+    expect(r.texto).toContain("Acidente em Icaraí");
+    expect(r.texto).not.toContain("Macaé");
+    expect(r.texto).not.toContain("Tijuca");
+    expect(r.texto).toContain("em Niterói");
+  });
+
+  it("cidade sem ocorrência: diz que nada foi registrado ali, sem misturar com outras cidades", () => {
+    const r = responder("como está Petrópolis?", lista, AGORA);
+    expect(r.texto).toMatch(/Nenhuma .* registrada em Petrópolis/);
+  });
+
+  it("bairro da capital continua valendo e só pega a capital; sem lugar, vale o estado todo", () => {
+    expect(responder("como está a Tijuca?", lista, AGORA).texto).toContain("Acidente na Tijuca");
+    expect(responder("como está a Tijuca?", lista, AGORA).texto).not.toContain("Icaraí");
+    const geral = responder("o que está acontecendo agora?", lista, AGORA).texto;
+    expect(geral).toContain("no estado do Rio de Janeiro");
+    expect(geral).toContain("Macaé");
+  });
+
+  it("a lista mostra a cidade fora da capital", () => {
+    expect(responder("acidentes no estado", lista, AGORA).texto).toContain("Icaraí, Niterói");
   });
 });
 

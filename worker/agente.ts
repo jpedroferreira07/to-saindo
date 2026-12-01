@@ -131,7 +131,7 @@ export function criarFerramentas(ctx: ContextoAgente, estado: EstadoAgente): Too
   const chuva_no_caminho = defineTool({
     name: "chuva_no_caminho",
     label: "Chuva no caminho",
-    description: "Lista registros de chuva e alagamento (Alerta Rio e outras fontes) a até 3 km da rota. As estações medem a chuva num ponto, por isso o raio é maior.",
+    description: "Lista registros de chuva e alagamento (Alerta Rio, Cemaden e outras fontes) a até 3 km da rota. As estações medem a chuva num ponto, por isso o raio é maior.",
     parameters: Type.Object({ rota_ref: Type.String() }),
     execute: async (_id, params) => {
       gasta();
@@ -187,7 +187,7 @@ export function criarFerramentas(ctx: ContextoAgente, estado: EstadoAgente): Too
   return [rotas_do_usuario, calcular_rota, ocorrencias_no_caminho, chuva_no_caminho, salvar_recomendacao] as unknown as ToolDefinition[];
 }
 
-const SISTEMA = `Você é o agente de rotas do app "Tô saindo", no Rio de Janeiro. Sua tarefa: avaliar o trajeto da pessoa e salvar UMA recomendação de saída.
+const SISTEMA = `Você é o agente de rotas do app "Tô saindo", no estado do Rio de Janeiro. Sua tarefa: avaliar o trajeto da pessoa e salvar UMA recomendação de saída.
 Passos: (1) rotas_do_usuario; (2) ocorrencias_no_caminho e chuva_no_caminho para r1; (3) se houver ocorrência de severidade 2 ou 3 perto da rota, calcular_rota evitando essas ocorrências e comparar; (4) salvar_recomendacao com a melhor rota.
 Folga: 15 min por padrão; 25 a 40 se houver ocorrência grave ou chuva na rota. A duração da rota NÃO inclui trânsito em tempo real: diga isso.
 Resumo (até 280 caracteres, português do Brasil, tom direto): a hora de sair, o caminho e o porquê. Para cada ocorrência citada, escreva fonte, horário e confiança (oficial, confirmado ou não confirmado). Se uma ferramenta não devolver dado, diga que não há registro nas fontes consultadas; nunca invente.

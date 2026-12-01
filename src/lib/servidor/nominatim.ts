@@ -2,7 +2,7 @@ import { z } from "zod";
 import { municipioDoPonto } from "../municipio-do-ponto";
 
 /**
- * Busca de endereços pelo Nominatim (OpenStreetMap), restrita à cidade do Rio.
+ * Busca de endereços pelo Nominatim (OpenStreetMap), restrita ao estado do Rio de Janeiro.
  * Regras de uso do serviço público: no máximo 1 requisição por segundo, User-Agent próprio e cache.
  * shortcut: fila e cache só em memória, por instância do servidor; trocar por Redis/Upstash se o tráfego crescer.
  */

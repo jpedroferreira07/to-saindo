@@ -5,7 +5,7 @@ import { MODOS_ROTA, rotaPelasRuas } from "@/lib/roteamento";
 import { dentroDoLimite, ipDe } from "@/lib/servidor/limite-taxa";
 
 /**
- * POST /api/rota — rota pelas ruas entre dois pontos do Rio (docs/PLANO-APP.md, seção 9).
+ * POST /api/rota — rota pelas ruas entre dois pontos do estado do Rio (docs/PLANO-APP.md, seção 9).
  * Entrada: { origem: [lng,lat], destino: [lng,lat], modo? }. Saída: { geometria, distancia_m, duracao_s, ocorrencias }.
  * `ocorrencias` vai vazio: o app cruza a rota com a lista que já tem na tela (sempre a mais atual).
  */

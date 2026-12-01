@@ -361,7 +361,7 @@ export function MapaCelular({ eventos, selecionadoId, onSelecionar, voo, rota, u
   }, [usuario, pronto]);
 
   return (
-    <div className="cel-mapa" role="region" aria-label="Mapa do Rio com as ocorrências. A lista completa e acessível está na aba Feed.">
+    <div className="cel-mapa" role="region" aria-label="Mapa do estado do Rio de Janeiro com as ocorrências. A lista completa e acessível está na aba Feed.">
       <div ref={caixa} className="cel-mapa__tela" />
       {escolhendo && (
         <div className="cel-mapa__alfinete" aria-hidden="true">

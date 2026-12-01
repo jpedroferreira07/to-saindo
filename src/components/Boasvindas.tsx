@@ -524,7 +524,7 @@ export function Boasvindas({ cidade, bairro, onLocal, onEntrar, onBairroRapido, 
   }, [carregando]);
 
   const total = eventos.length;
-  const status = carregando ? "Carregando as ocorrências…" : `${total} ${total === 1 ? "ocorrência ativa" : "ocorrências ativas"} no Rio agora${exemplo ? " · avisos de exemplo" : ""}`;
+  const status = carregando ? "Carregando as ocorrências…" : `${total} ${total === 1 ? "ocorrência ativa" : "ocorrências ativas"} no estado do Rio agora${exemplo ? " · avisos de exemplo" : ""}`;
 
   return (
     <div className="boasvindas" ref={raiz}>
@@ -907,7 +907,7 @@ export function Boasvindas({ cidade, bairro, onLocal, onEntrar, onBairroRapido, 
         <div className="bv-container bv-rodape__grade">
           <div>
             <Logotipo className="marca-logo" />
-            <p>Só a cidade do Rio de Janeiro. Avisos marcados como “exemplo” são fictícios.</p>
+            <p>Todo o estado do Rio de Janeiro. Avisos marcados como “exemplo” são fictícios.</p>
           </div>
           <p>
             <strong>Sem rótulo de perigo</strong>

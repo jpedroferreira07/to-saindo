@@ -20,7 +20,7 @@ const ESPERA_MS = 350;
 
 /**
  * Campo único de busca: bairro, endereço ou ponto conhecido. Primeiro a lista local de bairros,
- * depois o geocodificador do servidor (sempre dentro do Rio). Padrão "combobox" com teclado.
+ * depois o geocodificador do servidor (sempre dentro do estado do Rio de Janeiro). Padrão "combobox" com teclado.
  */
 export function BuscaLocal({ rotulo, placeholder, rotuloOculto = false, onEscolher, onLimpar, valorExterno }: Props) {
   const id = useId();
@@ -149,7 +149,7 @@ export function BuscaLocal({ rotulo, placeholder, rotuloOculto = false, onEscolh
       </ul>
       <p className="so-leitor" role="status">
         {buscando ? "Buscando…" : aberto ? `${sugestoes.length} ${sugestoes.length === 1 ? "sugestão" : "sugestões"}` : ""}
-        {!buscando && !aberto && texto.trim().length >= 3 && !escolhido && sugestoes.length === 0 ? "Nenhum lugar encontrado no Rio." : ""}
+        {!buscando && !aberto && texto.trim().length >= 3 && !escolhido && sugestoes.length === 0 ? "Nenhum lugar encontrado no estado do Rio." : ""}
       </p>
     </div>
   );

@@ -4,9 +4,9 @@ import { dentroDoLimite, ipDe } from "@/lib/servidor/limite-taxa";
 import { buscarEndereco, enderecoDoPonto } from "@/lib/servidor/nominatim";
 
 /**
- * GET /api/geocodificar — endereços e lugares dentro do Rio (docs/PLANO-APP.md, seção 9).
+ * GET /api/geocodificar — endereços e lugares dentro do estado do Rio (docs/PLANO-APP.md, seção 9).
  *  ?q=texto        busca por texto (lista de lugares)
- *  ?lat=&lng=      busca reversa: rua e bairro do ponto (objeto, ou null fora do Rio)
+ *  ?lat=&lng=      busca reversa: rua e bairro do ponto (objeto, ou null fora do estado)
  */
 const esquemaTexto = z.object({ q: z.string().trim().min(2).max(120) });
 const esquemaPonto = z.object({ lat: z.coerce.number().min(-90).max(90), lng: z.coerce.number().min(-180).max(180) });
