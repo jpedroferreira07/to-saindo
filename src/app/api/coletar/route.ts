@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { coletarAlertaRio } from "@/lib/coletores/alertario";
+import { coletarCemaden } from "@/lib/coletores/cemaden";
 import type { Coleta } from "@/lib/coletores/comum";
 import { coletarFogoCruzado } from "@/lib/coletores/fogocruzado";
 import { coletarNoticias } from "@/lib/coletores/noticias";
@@ -47,6 +48,7 @@ async function coletar(request: Request) {
   const tarefas: { fonte: string; rodar: () => Promise<Coleta> }[] = [
     { fonte: "Alerta Rio", rodar: () => coletarAlertaRio(agora) },
     { fonte: "Fogo Cruzado", rodar: () => coletarFogoCruzado(agora, email && senha ? { email, senha } : null) },
+    { fonte: "Cemaden", rodar: () => coletarCemaden(agora) },
     { fonte: "Notícias", rodar: () => coletarNoticias(agora) },
   ];
 

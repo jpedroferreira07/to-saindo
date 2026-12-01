@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { classificarChuva, lerChuvas } from "./alertario";
+import { lerCemaden } from "./cemaden";
 import { filtrarValidas, nomeProprio, textoDoXml } from "./comum";
 import { coletarFogoCruzado, dataDoFogoCruzado, lerOcorrencias } from "./fogocruzado";
 import { bairroCitado, classificar, expiraNoticia, lerNoticias } from "./noticias";
@@ -36,6 +37,70 @@ describe("Alerta Rio", () => {
       inicio: "2026-11-28T15:10:00.000Z",
     });
     expect(linhas[0].titulo).toContain("12,4 mm");
+  });
+});
+
+describe("Cemaden", () => {
+  // 2026-11-28 15:30 UTC (o Cemaden informa a hora em UTC).
+  const estacao = (extra: Record<string, unknown> = {}) => ({
+    idestacao: 3705, uf: "RJ", codibge: 3302502, cidade: "MAGÉ", nomeestacao: "Pau Grande",
+    ultimovalor: 0.6, datahoraUltimovalor: "28/11/26 15:20", acc1hr: 12.4, ...extra,
+  });
+
+  it("vira uma linha com o município, a hora em UTC e a estação no título", () => {
+    const { linhas } = lerCemaden([estacao()], AGORA);
+    expect(linhas).toHaveLength(1);
+    expect(linhas[0]).toMatchObject({
+      tipo: "chuva",
+      titulo: "Chuva moderada: 12,4 mm na última hora (Pau Grande)",
+      municipio: "Magé",
+      municipio_ibge: 3302502,
+      bairro: "Magé",
+      inicio: "2026-11-28T15:20:00.000Z",
+      fonte: "Cemaden",
+      origem: "oficial",
+      confianca: "oficial",
+      severidade: 1,
+      id_externo: "municipio-3302502",
+    });
+  });
+
+  it("aceita acc1hr como número ou como texto, e ignora chuva fraca e valor ausente", () => {
+    const comoTexto = lerCemaden([estacao({ acc1hr: "12.4" })], AGORA).linhas[0];
+    expect(comoTexto.titulo).toBe(lerCemaden([estacao()], AGORA).linhas[0].titulo);
+    expect(lerCemaden([estacao({ acc1hr: 4.9 }), estacao({ acc1hr: null }), estacao({ acc1hr: "sem dado" })], AGORA).linhas).toHaveLength(0);
+  });
+
+  it("estação da capital é ignorada (o Alerta Rio é mais detalhado)", () => {
+    expect(lerCemaden([estacao({ codibge: 3304557, cidade: "RIO DE JANEIRO" })], AGORA).linhas).toHaveLength(0);
+  });
+
+  it("várias estações do mesmo município viram uma só, a de mais chuva", () => {
+    const { linhas } = lerCemaden([estacao({ acc1hr: 6, nomeestacao: "Fraca" }), estacao({ acc1hr: 31.5, nomeestacao: "Forte" }), estacao({ acc1hr: 9, nomeestacao: "Média" })], AGORA);
+    expect(linhas).toHaveLength(1);
+    expect(linhas[0].titulo).toBe("Chuva forte: 31,5 mm na última hora (Forte)");
+    expect(linhas[0].severidade).toBe(2);
+  });
+
+  it("leitura velha (mais de 2 h), data ilegível, município desconhecido e formato errado são descartados", () => {
+    const { linhas } = lerCemaden(
+      [
+        estacao({ datahoraUltimovalor: "28/11/26 12:00" }),
+        estacao({ datahoraUltimovalor: "ontem" }),
+        estacao({ codibge: 999 }),
+        { idestacao: 1 },
+        null,
+      ],
+      AGORA,
+    );
+    expect(linhas).toHaveLength(0);
+  });
+
+  it("o centro do balão é o do município (a API não dá a coordenada da estação)", () => {
+    const l = lerCemaden([estacao()], AGORA).linhas[0];
+    expect(l.lat).toBeLessThan(-22);
+    expect(l.lat).toBeGreaterThan(-23.4);
+    expect(l.lng).toBeLessThan(-42.5);
   });
 });
 
