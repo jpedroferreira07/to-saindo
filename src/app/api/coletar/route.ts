@@ -4,6 +4,7 @@ import { coletarAlertaRio } from "@/lib/coletores/alertario";
 import { coletarCemaden } from "@/lib/coletores/cemaden";
 import type { Coleta } from "@/lib/coletores/comum";
 import { coletarFogoCruzado } from "@/lib/coletores/fogocruzado";
+import { coletarInmet } from "@/lib/coletores/inmet";
 import { coletarNoticias } from "@/lib/coletores/noticias";
 import { clienteServico } from "@/lib/servidor/supabase";
 
@@ -51,6 +52,7 @@ async function coletar(request: Request) {
     { fonte: "Alerta Rio", rodar: () => coletarAlertaRio(agora) },
     { fonte: "Fogo Cruzado", rodar: () => coletarFogoCruzado(agora, email && senha ? { email, senha } : null) },
     { fonte: "Cemaden", rodar: () => coletarCemaden(agora) },
+    { fonte: "INMET", rodar: () => coletarInmet(agora) },
     { fonte: "Notícias", rodar: () => coletarNoticias(agora) },
   ];
 

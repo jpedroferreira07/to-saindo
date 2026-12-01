@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { classificarChuva, lerChuvas } from "./alertario";
 import { lerCemaden } from "./cemaden";
 import { filtrarValidas, nomeProprio, textoDoXml } from "./comum";
+import { lerInmet } from "./inmet";
 import { coletarFogoCruzado, dataDoFogoCruzado, lerOcorrencias } from "./fogocruzado";
 import { FONTES_NOTICIAS, FONTE_CAPITAL, type FonteNoticia } from "./fontes-noticias";
 import { bairroCitado, classificar, coletarNoticias, expiraNoticia, lerNoticias, municipioCitado } from "./noticias";
@@ -259,6 +260,74 @@ describe("comum", () => {
     );
     expect(r.linhas.map((l) => l.municipio)).toEqual(["Rio de Janeiro", "Niterói"]);
     expect(r.descartadas).toBe(5);
+  });
+});
+
+describe("INMET: avisos meteorológicos", () => {
+  // AGORA = 2026-11-28 12h30 em Brasília. O INMET escreve as horas em Brasília ("2026-11-28 09:15:00.0").
+  const aviso = (o: { id?: number; evento?: string; severidade?: string; inicio?: string; fim?: string; areas?: string; status?: string }) => {
+    const { id = 100, evento = "Chuvas Intensas", severidade = "Perigo Potencial", inicio = "2026-11-28 09:00:00.0", fim = "2026-11-28 23:59:00.0", areas = "Sul Fluminense", status = "Alert" } = o;
+    return `<item><title>Aviso de ${evento}. Severidade Grau: ${severidade}</title><link>https://apiprevmet3.inmet.gov.br/avisos/rss/${id}</link>
+      <description><![CDATA[<table><tr><th align="left">Status</th><td>${status}</td></tr><tr><th align="left">Evento</th><td>${evento}</td></tr>
+      <tr><th align="left">Severidade</th><td>${severidade}</td></tr><tr><th align="left">Início</th><td>${inicio}</td></tr>
+      <tr><th align="left">Fim</th><td>${fim}</td></tr><tr><th align="left">Descrição</th><td>Chuva entre 20 e 30 mm/h ou até 50 mm/dia, ventos intensos. Baixo risco de alagamentos.</td></tr>
+      <tr><th align="left">Área</th><td>Aviso para as Áreas: ${areas}</td></tr></table>]]></description></item>`;
+  };
+  const feed = (...itens: string[]) => `<rss><channel>${itens.join("")}</channel></rss>`;
+
+  it("aviso em vigor vira uma linha por município da mesorregião, oficial e com o fim do aviso como validade", () => {
+    const { linhas } = lerInmet(feed(aviso({})), AGORA);
+    const nomes = linhas.map((l) => l.municipio);
+    expect(nomes).toContain("Volta Redonda");
+    expect(nomes).toContain("Angra dos Reis");
+    expect(nomes).not.toContain("Niterói"); // Niterói é da Metropolitana
+    const vr = linhas.find((l) => l.municipio === "Volta Redonda")!;
+    expect(vr).toMatchObject({
+      tipo: "chuva", fonte: "INMET", origem: "oficial", confianca: "oficial", severidade: 1,
+      titulo: "Aviso do INMET: Chuvas Intensas (Perigo Potencial)", bairro: "Volta Redonda",
+      inicio: "2026-11-28T12:00:00.000Z", expira_em: "2026-11-29T02:59:00.000Z", id_externo: "aviso-3306305",
+      url: "https://apiprevmet3.inmet.gov.br/avisos/rss/100",
+    });
+    expect(vr.descricao).toContain("Chuva entre 20 e 30 mm/h");
+  });
+
+  it("severidade pelo grau: Perigo Potencial 1, Perigo 2, Grande Perigo 3", () => {
+    const sev = (grau: string) => lerInmet(feed(aviso({ severidade: grau })), AGORA).linhas[0].severidade;
+    expect([sev("Perigo Potencial"), sev("Perigo"), sev("Grande Perigo")]).toEqual([1, 2, 3]);
+  });
+
+  it("a Metropolitana inclui a capital; evento que não é de chuva vira 'outro'", () => {
+    const { linhas } = lerInmet(feed(aviso({ evento: "Onda de Calor", areas: "Metropolitana do Rio de Janeiro, Baixadas" })), AGORA);
+    expect(linhas.map((l) => l.municipio)).toEqual(expect.arrayContaining(["Rio de Janeiro", "Niterói", "Duque de Caxias"]));
+    expect(linhas.every((l) => l.tipo === "outro")).toBe(true);
+  });
+
+  it("avisos de outros estados, cancelados, já terminados ou que começam só daqui a mais de 3 h ficam de fora", () => {
+    const itens = [
+      aviso({ id: 1, areas: "Metropolitana de Curitiba, Zona da Mata" }),
+      aviso({ id: 2, status: "Cancel" }),
+      aviso({ id: 3, fim: "2026-11-28 12:00:00.0" }),
+      aviso({ id: 4, inicio: "2026-11-28 16:00:00.0" }),
+    ];
+    expect(lerInmet(feed(...itens), AGORA).linhas).toHaveLength(0);
+  });
+
+  it("aviso que começa em até 3 h entra, com o início de agora", () => {
+    const { linhas } = lerInmet(feed(aviso({ inicio: "2026-11-28 14:00:00.0" })), AGORA);
+    expect(linhas.length).toBeGreaterThan(0);
+    expect(linhas[0].inicio).toBe(AGORA.toISOString());
+  });
+
+  it("dois avisos para o mesmo município: fica o mais grave", () => {
+    const itens = [aviso({ id: 1, severidade: "Perigo Potencial" }), aviso({ id: 2, evento: "Tempestade", severidade: "Perigo" })];
+    const vr = lerInmet(feed(...itens), AGORA).linhas.filter((l) => l.municipio === "Volta Redonda");
+    expect(vr).toHaveLength(1);
+    expect(vr[0]).toMatchObject({ severidade: 2, titulo: "Aviso do INMET: Tempestade (Perigo)" });
+  });
+
+  it("feed vazio ou sem itens válidos não quebra", () => {
+    expect(lerInmet("<rss><channel></channel></rss>", AGORA).linhas).toEqual([]);
+    expect(lerInmet("não é xml", AGORA).linhas).toEqual([]);
   });
 });
 
