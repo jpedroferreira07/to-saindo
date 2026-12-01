@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { dentroDoRio } from "../geo";
+import { dentroDoEstado } from "../municipio-do-ponto";
+import { municipioPorIbge } from "../municipios";
 import { TIPOS, type EventoTipo } from "../tipos";
 
 /**
@@ -13,6 +14,8 @@ export const esquemaLinha = z.object({
   lat: z.number().finite(),
   lng: z.number().finite(),
   bairro: z.string().trim().min(2).max(80),
+  municipio: z.string().trim().min(2).max(60),
+  municipio_ibge: z.number().int(),
   inicio: z.string().datetime({ offset: true }),
   expira_em: z.string().datetime({ offset: true }),
   fonte: z.string().trim().min(2).max(60),
@@ -43,7 +46,7 @@ export function filtrarValidas(fonte: string, candidatas: readonly unknown[], ag
     const r = esquemaLinha.safeParse(c);
     if (!r.success) continue;
     const l = r.data;
-    if (!dentroDoRio(l.lat, l.lng)) continue;
+    if (!municipioPorIbge(l.municipio_ibge) || !dentroDoEstado(l.lat, l.lng)) continue;
     if (Date.parse(l.expira_em) <= agora.getTime()) continue;
     if (Date.parse(l.expira_em) <= Date.parse(l.inicio)) continue;
     linhas.push(l);

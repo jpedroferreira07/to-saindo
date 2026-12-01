@@ -46,7 +46,7 @@ function centro(geometria) {
 }
 
 const lista = await baixar(`${IBGE}/v1/localidades/estados/33/municipios`);
-const malha = await baixar(`${IBGE}/v3/malhas/estados/33?formato=application/vnd.geo+json&qualidade=minima&intrarregiao=municipio`);
+const malha = await baixar(`${IBGE}/v3/malhas/estados/33?formato=application/vnd.geo+json&qualidade=intermediaria&intrarregiao=municipio`);
 if (lista.length !== 92) throw new Error(`Esperava 92 municípios, vieram ${lista.length}`);
 if (malha.features.length !== 92) throw new Error(`Esperava 92 polígonos, vieram ${malha.features.length}`);
 
@@ -65,7 +65,7 @@ const municipios = lista
   })
   .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
 
-// Malha enxuta: só o código do município e a geometria, com 4 casas decimais (~10 m).
+// Malha enxuta: só o código e a geometria, 4 casas decimais (~10 m). A qualidade "minima" perde a orla (Copacabana e Ipanema ficavam fora do estado).
 const arredondar = (v) => (typeof v === "number" ? Number(v.toFixed(4)) : v.map(arredondar));
 const saida = {
   type: "FeatureCollection",

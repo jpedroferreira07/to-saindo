@@ -1,3 +1,4 @@
+import { CAPITAL } from "../municipios";
 import { z } from "zod";
 import { resolverBairro } from "../bairros";
 import { expiraEm, filtrarValidas, nomeProprio, type Coleta } from "./comum";
@@ -79,6 +80,8 @@ export function lerOcorrencias(brutas: readonly unknown[], agora: Date): Coleta 
       lat,
       lng,
       bairro,
+      municipio: CAPITAL.nome,
+      municipio_ibge: CAPITAL.ibge,
       inicio,
       expira_em: expiraEm("tiroteio", inicio),
       fonte: FONTE,

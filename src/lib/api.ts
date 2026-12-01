@@ -287,6 +287,7 @@ export async function enviarReporte(r: NovoReporte, agora: Date = new Date()): P
       titulo: tituloDoReporte(tipo, r.endereco?.rua),
       descricao: r.texto.trim().slice(0, 400),
       bairro: r.endereco?.bairro ?? resolverBairroMaisPerto(r.lat, r.lng),
+      municipio: "Rio de Janeiro", // a Tarefa 3 troca por municipioDoPonto
       lat: r.lat,
       lng: r.lng,
       inicio,

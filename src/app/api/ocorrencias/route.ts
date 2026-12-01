@@ -6,7 +6,7 @@ import { LISTA_TIPOS, type EventoTipo } from "@/lib/tipos";
 /** GET /api/ocorrencias?bairro=&tipos=a,b — ocorrências ativas, mais novas primeiro (docs/PLANO-APP.md, seção 9). */
 const LIMITE = 300;
 const COLUNAS =
-  "id,tipo,categoria,titulo,descricao,lat,lng,bairro,inicio,expira_em,fonte,url,origem,confianca,severidade,confirmacoes,exemplo";
+  "id,tipo,categoria,titulo,descricao,lat,lng,bairro,municipio,inicio,expira_em,fonte,url,origem,confianca,severidade,confirmacoes,exemplo";
 
 const esquemaFiltros = z.object({
   bairro: z.string().trim().min(2).max(80).optional(),

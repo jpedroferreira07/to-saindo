@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { dentroDoEstado, ESTADO_BOUNDS, municipioDoPonto, pontoNoPoligono } from "./geo";
+import { ESTADO_BOUNDS, dentroDoRetanguloDoEstado, pontoNoPoligono } from "./geo";
+import { BAIRROS } from "./bairros";
+import { dentroDoEstado, municipioDoPonto } from "./municipio-do-ponto";
 import { CAPITAL, MUNICIPIOS, municipioPorIbge, municipioPorNome, municipioPorSlug } from "./municipios";
 
 describe("municípios do estado do RJ", () => {
@@ -39,6 +41,17 @@ describe("município de um ponto", () => {
     expect(municipioDoPonto(-21.76, -43.35)).toBeNull(); // Juiz de Fora/MG
     expect(municipioDoPonto(-23.55, -46.63)).toBeNull(); // São Paulo
     expect(municipioDoPonto(Number.NaN, -43.1)).toBeNull();
+  });
+
+  it("todo centro de bairro da capital cai no Rio de Janeiro (a orla não pode ficar fora da malha)", () => {
+    const fora = BAIRROS.filter((b) => municipioDoPonto(b.lat, b.lng)?.nome !== "Rio de Janeiro").map((b) => b.nome);
+    expect(fora).toEqual([]);
+  });
+
+  it("dentroDoRetanguloDoEstado é a versão barata, sem o desenho do estado", () => {
+    expect(dentroDoRetanguloDoEstado(-22.905, -43.108)).toBe(true);
+    expect(dentroDoRetanguloDoEstado(-23.55, -46.63)).toBe(false);
+    expect(dentroDoRetanguloDoEstado(Number.NaN, -43.1)).toBe(false);
   });
 
   it("dentroDoEstado acompanha municipioDoPonto", () => {

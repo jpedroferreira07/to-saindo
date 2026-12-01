@@ -9,7 +9,7 @@ const ROTA_ID = "11111111-1111-4111-8111-111111111111";
 
 function evento(p: Partial<Evento>): Evento {
   return {
-    id: "e1", tipo: "acidente", categoria: "mobilidade", titulo: "Acidente na Av. Brasil", bairro: "Bonsucesso",
+    id: "e1", tipo: "acidente", categoria: "mobilidade", titulo: "Acidente na Av. Brasil", bairro: "Bonsucesso", municipio: "Rio de Janeiro",
     lat: -22.86, lng: -43.25, inicio: "2026-11-30T09:40:00Z", expira_em: "2026-11-30T12:00:00Z",
     fonte: "G1 Rio", origem: "noticia", confianca: "confirmado", severidade: 2, confirmacoes: 1, exemplo: false, ...p,
   };

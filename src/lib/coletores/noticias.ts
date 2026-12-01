@@ -1,3 +1,4 @@
+import { CAPITAL } from "../municipios";
 import { BAIRROS, normalizar, type Bairro } from "../bairros";
 import type { EventoTipo } from "../tipos";
 import { baixarTexto, expiraEm, filtrarValidas, textoDoXml, type Coleta } from "./comum";
@@ -128,6 +129,8 @@ export function lerNoticias(xml: string, agora: Date): Coleta {
       lat: bairro.lat,
       lng: bairro.lng,
       bairro: bairro.nome,
+      municipio: CAPITAL.nome,
+      municipio_ibge: CAPITAL.ibge,
       inicio: item.publicadoEm,
       expira_em: expiraNoticia(classe.tipo, item.publicadoEm),
       fonte: (item.veiculo ?? "Google Notícias").slice(0, 60),

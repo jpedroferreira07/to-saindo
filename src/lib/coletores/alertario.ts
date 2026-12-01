@@ -1,3 +1,4 @@
+import { CAPITAL } from "../municipios";
 import { atributo, baixarTexto, expiraEm, filtrarValidas, type Coleta } from "./comum";
 
 /** XML público das 33 estações pluviométricas da Prefeitura (docs/FONTES.md). Atualiza a cada ~15 min. */
@@ -53,6 +54,8 @@ export function lerChuvas(xml: string, agora: Date): Coleta {
       lat,
       lng,
       bairro: nome,
+      municipio: CAPITAL.nome,
+      municipio_ibge: CAPITAL.ibge,
       inicio: hora,
       expira_em: expiraEm("chuva", hora),
       fonte: FONTE,

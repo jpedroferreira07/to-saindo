@@ -11,6 +11,8 @@ export interface Evento {
   titulo: string;
   descricao?: string;
   bairro: string;
+  /** Município do estado do RJ (nome). Linhas antigas, sem município, são da capital. */
+  municipio: string;
   lat: number;
   lng: number;
   /** Hora do ocorrido (ISO 8601). */
@@ -105,6 +107,7 @@ export function eventosExemplo(agora: Date = new Date()): Evento[] {
     return {
       ...m,
       id: `exemplo-${i + 1}`,
+      municipio: "Rio de Janeiro",
       categoria: categoriaDo(m.tipo),
       inicio: inicio.toISOString(),
       expira_em: new Date(inicio.getTime() + TIPOS[m.tipo].validadeH * 3_600_000).toISOString(),
@@ -149,6 +152,7 @@ export function lerLinhaDoBanco(linha: unknown): Evento | null {
     titulo: l.titulo.slice(0, 160),
     descricao: typeof l.descricao === "string" ? l.descricao.slice(0, 400) : undefined,
     bairro: typeof l.bairro === "string" && l.bairro ? l.bairro.slice(0, 80) : "Rio de Janeiro",
+    municipio: typeof l.municipio === "string" && l.municipio.trim() ? l.municipio.trim().slice(0, 60) : "Rio de Janeiro",
     lat,
     lng,
     inicio: l.inicio,

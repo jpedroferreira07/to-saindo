@@ -27,6 +27,8 @@ describe("Alerta Rio", () => {
     expect(linhas).toHaveLength(1);
     expect(descartadas).toBe(1); // a estação com latitude inválida
     expect(linhas[0]).toMatchObject({
+      municipio: "Rio de Janeiro",
+      municipio_ibge: 3304557,
       tipo: "chuva",
       bairro: "Tijuca",
       id_externo: "estacao-4",
@@ -134,14 +136,20 @@ describe("comum", () => {
     expect(textoDoXml("<![CDATA[<b>Oi</b> &amp; tchau]]>")).toBe("Oi & tchau");
   });
 
-  it("filtrarValidas descarta fora do Rio e formato errado sem derrubar o resto", () => {
+  it("filtrarValidas descarta fora do estado, município desconhecido e formato errado sem derrubar o resto", () => {
     const ok = {
       tipo: "buraco", titulo: "Buraco na pista", descricao: null, lat: -22.9, lng: -43.2, bairro: "Centro",
+      municipio: "Rio de Janeiro", municipio_ibge: 3304557,
       inicio: "2026-11-28T15:00:00.000Z", expira_em: "2026-11-29T15:00:00.000Z", fonte: "Teste", url: null,
       origem: "usuario", confianca: "relato", severidade: 1, id_externo: "1",
     };
-    const r = filtrarValidas("Teste", [ok, { ...ok, lat: -23.5 }, { ...ok, tipo: "ovni" }, null], AGORA);
-    expect(r.linhas).toHaveLength(1);
-    expect(r.descartadas).toBe(3);
+    const niteroi = { ...ok, lat: -22.905, lng: -43.108, municipio: "Niterói", municipio_ibge: 3303302, id_externo: "2" };
+    const r = filtrarValidas(
+      "Teste",
+      [ok, niteroi, { ...ok, lat: -23.5 }, { ...ok, municipio_ibge: 1 }, { ...ok, tipo: "ovni" }, { ...ok, municipio: undefined }, null],
+      AGORA,
+    );
+    expect(r.linhas.map((l) => l.municipio)).toEqual(["Rio de Janeiro", "Niterói"]);
+    expect(r.descartadas).toBe(5);
   });
 });

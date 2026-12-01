@@ -55,6 +55,9 @@ describe("eventos", () => {
     const lida = lerLinhaDoBanco(boa);
     expect(lida?.exemplo).toBe(false);
     expect(lida?.url).toBeUndefined(); // só http(s) passa
+    expect(lida?.municipio).toBe("Rio de Janeiro"); // linha antiga, sem município
+    expect(lerLinhaDoBanco({ ...boa, municipio: "Niterói" })?.municipio).toBe("Niterói");
+    expect(lerLinhaDoBanco({ ...boa, municipio: "" })?.municipio).toBe("Rio de Janeiro");
     expect(lerLinhaDoBanco({ ...boa, imagem: "https://exemplo.com/foto.jpg" })?.imagem).toBe("https://exemplo.com/foto.jpg");
     expect(lerLinhaDoBanco({ ...boa, imagem: "http://exemplo.com/foto.jpg" })?.imagem).toBeUndefined(); // imagem só por https
     expect(lerLinhaDoBanco({ ...boa, tipo: "invasao" })).toBeNull();

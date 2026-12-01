@@ -20,7 +20,7 @@ const DOM_0630 = new Date("2026-11-29T09:30:00Z");
 
 function ocorrencia(id: string, severidade: 1 | 2 | 3, criadoEm: string): EventoComCriacao {
   const evento: Evento = {
-    id, tipo: "acidente", categoria: "mobilidade", titulo: "Acidente na Avenida Brasil", bairro: "Bonsucesso",
+    id, tipo: "acidente", categoria: "mobilidade", titulo: "Acidente na Avenida Brasil", bairro: "Bonsucesso", municipio: "Rio de Janeiro",
     lat: -22.86, lng: -43.25, inicio: "2026-11-30T09:10:00Z", expira_em: "2026-11-30T14:00:00Z",
     fonte: "G1 Rio", origem: "noticia", confianca: "confirmado", severidade, confirmacoes: 1, exemplo: false,
   };

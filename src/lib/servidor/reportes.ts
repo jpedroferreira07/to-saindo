@@ -22,7 +22,7 @@ export const JANELA_LIMITE_MS = 10 * 60_000;
 
 /** Colunas que o app lê de `events` (as mesmas de /api/ocorrencias). */
 export const COLUNAS_EVENTO =
-  "id,tipo,categoria,titulo,descricao,lat,lng,bairro,inicio,expira_em,fonte,url,origem,confianca,severidade,confirmacoes,exemplo";
+  "id,tipo,categoria,titulo,descricao,lat,lng,bairro,municipio,inicio,expira_em,fonte,url,origem,confianca,severidade,confirmacoes,exemplo";
 
 export const esquemaReporte = z.object({
   texto: z.string().trim().min(MIN_TEXTO).max(LIMITE_TEXTO),
