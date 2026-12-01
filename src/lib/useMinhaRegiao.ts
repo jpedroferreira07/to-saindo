@@ -63,7 +63,10 @@ export function useMinhaRegiao(): MinhaRegiao {
         if (!mudouDeLugar(ultima.current, ponto)) return;
         ultima.current = ponto;
         setPosicao(ponto);
-        setRegiao(regiaoDoPonto(ponto[0], ponto[1]));
+        // Se a pessoa andou de novo antes da resposta, vale só a leitura mais nova.
+        void regiaoDoPonto(ponto[0], ponto[1]).then((r) => {
+          if (ultima.current === ponto) setRegiao(r);
+        });
       },
       (erro) => {
         // 1 = permissão negada; 2 e 3 = sem sinal ou demorou: tenta de novo sozinho pelo próprio watch.

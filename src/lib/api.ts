@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { resolverBairro } from "./bairros";
 import { estaAtivo, eventosExemplo, lerLinhaDoBanco, type Evento } from "./eventos";
-import { comprimentoKm, dentroDoRio, type LatLng } from "./geo";
+import { comprimentoKm, dentroDoRetanguloDoEstado, type LatLng } from "./geo";
 import { rotaOsrm, type ModoRota } from "./roteamento";
 import { categoriaDo, ehTipo, TIPOS, type EventoTipo } from "./tipos";
 import { ocorrenciasNoCaminho } from "./trajeto";
@@ -98,7 +98,7 @@ const esquemaLugares = z.array(
   z.object({ nome: z.string().min(1).max(200), lat: z.number(), lng: z.number(), bairro: z.string().max(80).optional() }),
 );
 
-/** Procura primeiro na lista local de bairros e depois no geocodificador do servidor. Só devolve lugares dentro do Rio. */
+/** Procura primeiro na lista local de bairros e depois no geocodificador do servidor. Só devolve lugares dentro do estado do Rio de Janeiro. */
 export async function buscarLugares(texto: string): Promise<Lugar[]> {
   const q = texto.trim().slice(0, 120);
   if (q.length < 2) return [];
@@ -109,7 +109,7 @@ export async function buscarLugares(texto: string): Promise<Lugar[]> {
     try {
       const remoto = esquemaLugares.parse(await pedir(`/api/geocodificar?q=${encodeURIComponent(q)}`));
       for (const l of remoto) {
-        if (dentroDoRio(l.lat, l.lng) && !resultado.some((r) => r.nome === l.nome)) resultado.push(l);
+        if (dentroDoRetanguloDoEstado(l.lat, l.lng) && !resultado.some((r) => r.nome === l.nome)) resultado.push(l);
       }
     } catch {
       // Sem geocodificador: a busca segue só com a lista local.
@@ -207,9 +207,9 @@ const esquemaEndereco = z
   .object({ rua: z.string().max(120).optional(), bairro: z.string().max(80).optional() })
   .nullable();
 
-/** Rua e bairro de um ponto do mapa. Devolve `null` se não achar, se estiver fora do Rio ou se o serviço estiver fora do ar. */
+/** Rua e bairro de um ponto do mapa. Devolve `null` se não achar, se estiver fora do estado ou se o serviço estiver fora do ar. */
 export async function enderecoDoPonto(lat: number, lng: number): Promise<EnderecoDoPonto | null> {
-  if (!dentroDoRio(lat, lng)) return null;
+  if (!dentroDoRetanguloDoEstado(lat, lng)) return null;
   try {
     return esquemaEndereco.parse(await pedir(`/api/geocodificar?lat=${lat.toFixed(6)}&lng=${lng.toFixed(6)}`));
   } catch {
@@ -255,7 +255,7 @@ export function validarReporte(r: Pick<NovoReporte, "texto" | "lat" | "lng">): s
   const n = r.texto.trim().length;
   if (n < MIN_TEXTO) return `Conte um pouco mais: escreva pelo menos ${MIN_TEXTO} caracteres.`;
   if (n > LIMITE_TEXTO) return `O texto passou de ${LIMITE_TEXTO} caracteres.`;
-  if (!dentroDoRio(r.lat, r.lng)) return "O ponto está fora do Rio de Janeiro. Mova o alfinete para dentro da cidade.";
+  if (!dentroDoRetanguloDoEstado(r.lat, r.lng)) return "O ponto está fora do estado do Rio de Janeiro. Mova o alfinete para dentro do estado.";
   return null;
 }
 
@@ -279,6 +279,7 @@ export async function enviarReporte(r: NovoReporte, agora: Date = new Date()): P
     }
     // Plano B (servidor ainda sem a rota): o reporte aparece só neste aparelho, marcado como exemplo.
     const tipo: EventoTipo = r.tipo && ehTipo(r.tipo) ? r.tipo : "outro";
+    const local = localMaisPerto(r.lat, r.lng);
     const inicio = agora.toISOString();
     const evento: Evento = {
       id: `local-${agora.getTime()}`,
@@ -286,8 +287,8 @@ export async function enviarReporte(r: NovoReporte, agora: Date = new Date()): P
       categoria: categoriaDo(tipo),
       titulo: tituloDoReporte(tipo, r.endereco?.rua),
       descricao: r.texto.trim().slice(0, 400),
-      bairro: r.endereco?.bairro ?? resolverBairroMaisPerto(r.lat, r.lng),
-      municipio: "Rio de Janeiro", // a Tarefa 3 troca por municipioDoPonto
+      bairro: r.endereco?.bairro ?? local.bairro,
+      municipio: local.municipio.nome,
       lat: r.lat,
       lng: r.lng,
       inicio,
@@ -305,6 +306,7 @@ export async function enviarReporte(r: NovoReporte, agora: Date = new Date()): P
 
 import { BAIRROS } from "./bairros";
 import { distanciaKm } from "./geo";
+import { CAPITAL, MUNICIPIOS, type Municipio } from "./municipios";
 
 /** Bairro da lista local mais perto do ponto (a triagem do servidor usa os polígonos reais). */
 export function resolverBairroMaisPerto(lat: number, lng: number): string {
@@ -318,4 +320,26 @@ export function resolverBairroMaisPerto(lat: number, lng: number): string {
     }
   }
   return melhor;
+}
+
+/**
+ * Município e bairro mais perto de um ponto, só com os centros (sem a malha do estado): serve para o rótulo "Perto de ..." e para o plano B.
+ * Na capital vale o bairro; nas outras cidades, o bairro é o nome do município. Perto da divisa pode errar de lado.
+ */
+export function localMaisPerto(lat: number, lng: number): { municipio: Municipio; bairro: string } {
+  let bairro: (typeof BAIRROS)[number] | null = null;
+  let dBairro = Number.POSITIVE_INFINITY;
+  for (const b of BAIRROS) {
+    const d = distanciaKm([lat, lng], [b.lat, b.lng]);
+    if (d < dBairro) [bairro, dBairro] = [b, d];
+  }
+  let outro = CAPITAL;
+  let dOutro = Number.POSITIVE_INFINITY;
+  for (const m of MUNICIPIOS) {
+    if (m.ibge === CAPITAL.ibge) continue;
+    const d = distanciaKm([lat, lng], [m.lat, m.lng]);
+    if (d < dOutro) [outro, dOutro] = [m, d];
+  }
+  if (bairro && dBairro <= dOutro) return { municipio: CAPITAL, bairro: bairro.nome };
+  return { municipio: outro, bairro: outro.nome };
 }

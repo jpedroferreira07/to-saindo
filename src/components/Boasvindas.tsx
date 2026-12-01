@@ -720,8 +720,8 @@ export function Boasvindas({ bairro, onBairro, onEntrar, onBairroRapido, eventos
                       ? "Este aparelho não informa a localização. Escolha um bairro no topo."
                       : estadoLocal === "procurando"
                         ? "Procurando a sua localização…"
-                        : regiaoLocal?.situacao === "fora-do-rio"
-                          ? "Você parece estar fora do Rio de Janeiro. O app cobre só a cidade."
+                        : regiaoLocal?.situacao === "fora-do-estado"
+                          ? "Você parece estar fora do estado do Rio de Janeiro. O app cobre só o estado."
                           : meuBairro
                             ? `Você está perto de ${meuBairro}. Mostramos o que está a até ${RAIO_PARA_VOCE_KM} km e o mapa acompanha onde você está.`
                             : "Ative a localização e veja só o que está acontecendo perto de onde você está. Ela fica no seu aparelho e não é enviada a ninguém."}

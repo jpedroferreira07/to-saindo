@@ -1,11 +1,6 @@
 export type LatLng = readonly [lat: number, lng: number];
 
-/** Limites aproximados da cidade do Rio: [[oeste, sul], [leste, norte]] em [lng, lat] (formato do MapLibre). */
-export const RIO_BOUNDS = [
-  [-43.8, -23.09],
-  [-43.09, -22.74],
-] as const;
-
+/** Centro da cidade do Rio (câmera inicial do mapa). */
 export const RIO_CENTRO: LatLng = [-22.92, -43.2];
 
 /** Limites do estado do Rio de Janeiro: [[oeste, sul], [leste, norte]] em [lng, lat] (formato do MapLibre). */
@@ -34,11 +29,6 @@ export function pontoNoPoligono(p: LatLng, anel: Anel): boolean {
 export function dentroDoRetanguloDoEstado(lat: number, lng: number): boolean {
   const [[oeste, sul], [leste, norte]] = ESTADO_BOUNDS;
   return Number.isFinite(lat) && Number.isFinite(lng) && lat >= sul && lat <= norte && lng >= oeste && lng <= leste;
-}
-
-export function dentroDoRio(lat: number, lng: number): boolean {
-  const [[oeste, sul], [leste, norte]] = RIO_BOUNDS;
-  return lat >= sul && lat <= norte && lng >= oeste && lng <= leste;
 }
 
 const KM_POR_GRAU_LAT = 111;

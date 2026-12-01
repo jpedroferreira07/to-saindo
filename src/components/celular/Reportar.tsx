@@ -4,7 +4,7 @@ import { useState } from "react";
 import { enviarReporte, LIMITE_TEXTO, validarReporte, type ResultadoReporte } from "@/lib/api";
 import { esperaParaReportar, obterDispositivo, registrarEnvio } from "@/lib/dispositivo";
 import type { Evento } from "@/lib/eventos";
-import { dentroDoRio, type LatLng } from "@/lib/geo";
+import { dentroDoRetanguloDoEstado, type LatLng } from "@/lib/geo";
 import { LISTA_TIPOS, TIPOS, type EventoTipo } from "@/lib/tipos";
 import { descricaoDoLocal, type EstadoEndereco } from "@/lib/useEnderecoDoPonto";
 import { Icone } from "../icones";
@@ -28,7 +28,7 @@ export function Reportar({ local, endereco, onFechar, onAjustarNoMapa, onUsarLoc
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState("");
   const [resultado, setResultado] = useState<ResultadoReporte | null>(null);
-  const fora = local !== null && !dentroDoRio(local[0], local[1]);
+  const fora = local !== null && !dentroDoRetanguloDoEstado(local[0], local[1]);
 
   async function enviar() {
     setErro("");
@@ -153,7 +153,7 @@ export function Reportar({ local, endereco, onFechar, onAjustarNoMapa, onUsarLoc
         </div>
         {fora && (
           <p className="cel-aviso" role="alert">
-            Esse ponto está fora da cidade do Rio. Ajuste no mapa para dentro do limite para enviar.
+            Esse ponto está fora do estado do Rio de Janeiro. Ajuste no mapa para dentro do limite para enviar.
           </p>
         )}
       </div>

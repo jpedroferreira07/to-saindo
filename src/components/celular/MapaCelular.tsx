@@ -6,7 +6,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import type { Rota } from "@/lib/api";
 import type { Evento } from "@/lib/eventos";
-import { RIO_BOUNDS, RIO_CENTRO, type LatLng } from "@/lib/geo";
+import { ESTADO_BOUNDS, RIO_CENTRO, type LatLng } from "@/lib/geo";
 import { svgDoIcone } from "@/lib/icones-dados";
 import { caminhoParaLinha, eventosParaPontos } from "@/lib/mapa-dados";
 import { aplicarEstiloDoMapa } from "@/lib/mapa-estilo";
@@ -128,7 +128,7 @@ export function MapaCelular({ eventos, selecionadoId, onSelecionar, voo, rota, u
         zoom: 11.4,
         minZoom: 9.5,
         maxZoom: 18,
-        maxBounds: RIO_BOUNDS as unknown as LngLatBoundsLike,
+        maxBounds: ESTADO_BOUNDS as unknown as LngLatBoundsLike,
         // Créditos no alto, à direita: embaixo ficam o painel e as folhas, que cobririam o texto.
         attributionControl: false,
         pitchWithRotate: false,

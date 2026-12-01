@@ -4,11 +4,11 @@ import dynamic from "next/dynamic";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import type { Lugar, Rota } from "@/lib/api";
-import { resolverBairroMaisPerto } from "@/lib/api";
+import { localMaisPerto } from "@/lib/api";
 import { apagarDadosLocais } from "@/lib/dispositivo";
 import type { Evento } from "@/lib/eventos";
 import { bairroPorSlug, filtrarEventos, lerFiltros, paraQuery, slugDoBairro, type Aba, type Filtros } from "@/lib/filtros";
-import { dentroDoRio, type LatLng } from "@/lib/geo";
+import { dentroDoRetanguloDoEstado, type LatLng } from "@/lib/geo";
 import { MODOS, modoPorId, type ModoId } from "@/lib/modos";
 import { GerenteDeSom } from "@/lib/som";
 import { useMinhaRegiao } from "@/lib/useMinhaRegiao";
@@ -257,8 +257,8 @@ export function App() {
       navigator.geolocation.getCurrentPosition(
         (p) => {
           const ponto: LatLng = [p.coords.latitude, p.coords.longitude];
-          if (!dentroDoRio(ponto[0], ponto[1])) {
-            setAviso("Você parece estar fora do Rio de Janeiro. O app cobre só a cidade.");
+          if (!dentroDoRetanguloDoEstado(ponto[0], ponto[1])) {
+            setAviso("Você parece estar fora do estado do Rio de Janeiro. O app cobre só o estado.");
             resolver(null);
             return;
           }
@@ -294,7 +294,7 @@ export function App() {
     setLocalReporte((atual) => {
       if (atual) return atual;
       const ponto = posicaoDaPessoa ?? (bairroAtual ? ([bairroAtual.lat, bairroAtual.lng] as LatLng) : null);
-      return ponto ? { lat: ponto[0], lng: ponto[1], descricao: `Perto de ${resolverBairroMaisPerto(ponto[0], ponto[1])}` } : null;
+      return ponto ? { lat: ponto[0], lng: ponto[1], descricao: `Perto de ${localMaisPerto(ponto[0], ponto[1]).bairro}` } : null;
     });
   }
 
@@ -307,12 +307,12 @@ export function App() {
   function confirmarLocal() {
     const c = mapa.current?.centro();
     if (!c) return;
-    if (!dentroDoRio(c.lat, c.lng)) {
-      setAviso("Esse ponto está fora do Rio de Janeiro. Arraste o mapa para dentro da cidade.");
+    if (!dentroDoRetanguloDoEstado(c.lat, c.lng)) {
+      setAviso("Esse ponto está fora do estado do Rio de Janeiro. Arraste o mapa para dentro do estado.");
       return;
     }
     setAviso("");
-    setLocalReporte({ lat: c.lat, lng: c.lng, descricao: `Perto de ${resolverBairroMaisPerto(c.lat, c.lng)}` });
+    setLocalReporte({ lat: c.lat, lng: c.lng, descricao: `Perto de ${localMaisPerto(c.lat, c.lng).bairro}` });
     setReportar({ aberto: true, escolhendoLocal: false });
   }
 

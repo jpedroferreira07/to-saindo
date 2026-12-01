@@ -15,7 +15,7 @@ export function PertoDeMim({ local, bairroFiltrado }: { local: MinhaRegiao; bair
   else if (estado === "indisponivel") texto = "Este aparelho não informa a localização. Escolha o bairro na lista.";
   else if (estado === "procurando") texto = "Procurando sua localização…";
   else if (estado === "ativo" && regiao?.situacao === "dentro") texto = `Você está perto de ${regiao.bairro.nome}. O mapa e o feed acompanham onde você está.`;
-  else if (estado === "ativo" && regiao?.situacao === "fora-do-rio") texto = "Você parece estar fora do Rio de Janeiro. O app cobre só a cidade.";
+  else if (estado === "ativo" && regiao?.situacao === "fora-do-estado") texto = "Você parece estar fora do estado do Rio de Janeiro. O app cobre só o estado.";
   else if (estado === "ativo" && regiao?.situacao === "sem-bairro") texto = "Não achei um bairro da lista perto de você. Mostrando a cidade toda.";
   else if (estado === "ativo") texto = "Localização ligada.";
   else texto = "Veja só o que está acontecendo na sua região. Sua localização fica neste aparelho e não é enviada a ninguém.";

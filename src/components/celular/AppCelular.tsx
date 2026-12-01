@@ -6,7 +6,7 @@ import type { Lugar, Rota } from "@/lib/api";
 import { BAIRROS } from "@/lib/bairros";
 import type { Evento } from "@/lib/eventos";
 import { bairroPorSlug, filtrarEventos, maisNovosPrimeiro, slugDoBairro } from "@/lib/filtros";
-import { dentroDoRio, type LatLng } from "@/lib/geo";
+import { dentroDoRetanguloDoEstado, type LatLng } from "@/lib/geo";
 import { LISTA_TIPOS, TIPOS, type EventoTipo } from "@/lib/tipos";
 import { descricaoDoLocal, useEnderecoDoPonto } from "@/lib/useEnderecoDoPonto";
 import { useAvisosPerto, type AvisoNaTela } from "@/lib/useAvisosPerto";
@@ -75,7 +75,7 @@ export function AppCelular() {
   // Enquanto a pessoa arrasta o alfinete vale o centro do mapa; depois, o local já escolhido.
   const pontoDoReporte = escolhendoLocal ? (centroAlfinete ?? localReporte) : localReporte;
   const enderecoDoReporte = useEnderecoDoPonto(pontoDoReporte);
-  const alfineteFora = escolhendoLocal && centroAlfinete !== null && !dentroDoRio(centroAlfinete[0], centroAlfinete[1]);
+  const alfineteFora = escolhendoLocal && centroAlfinete !== null && !dentroDoRetanguloDoEstado(centroAlfinete[0], centroAlfinete[1]);
 
   // Alertas novos: o que chegou depois que a pessoa abriu o Feed (a lista não pula enquanto ela lê).
   const novos = vistos ? filtrados.filter((e) => !vistos.has(e.id)).length : 0;
@@ -114,8 +114,8 @@ export function AppCelular() {
       navigator.geolocation.getCurrentPosition(
         (p) => {
           const ponto: LatLng = [p.coords.latitude, p.coords.longitude];
-          if (!dentroDoRio(ponto[0], ponto[1])) {
-            setAviso({ titulo: "Você está fora do Rio", texto: "O app cobre só a cidade do Rio de Janeiro. Busque um bairro para ver o que está acontecendo." });
+          if (!dentroDoRetanguloDoEstado(ponto[0], ponto[1])) {
+            setAviso({ titulo: "Você está fora do estado do Rio", texto: "O app cobre só o estado do Rio de Janeiro. Busque uma cidade ou bairro para ver o que está acontecendo." });
             resolver(null);
             return;
           }

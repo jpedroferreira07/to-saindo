@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { municipioPorNome } from "./municipios";
 import {
   acharParecido,
   esquemaReporte,
@@ -131,17 +132,43 @@ describe("processarReporte", () => {
     expect(eventos).toHaveLength(4);
   });
 
+  // Os pontos andam para oeste (em terra): ao norte e ao sul de Botafogo já é Baía de Guanabara ou oceano, e o reporte seria recusado.
   it(`passa de ${MAX_POR_JANELA} reportes em 10 min: 429`, async () => {
     const { repo } = bancoFalso();
     for (let i = 0; i < MAX_POR_JANELA; i++) {
-      const r = await processarReporte(repo, entrada({ tipo: i % 2 ? "alagamento" : "buraco", lat: BOTAFOGO.lat + i * 0.02 }), { ip: "9.9.9.9", endereco: null, agora: AGORA });
+      const r = await processarReporte(repo, entrada({ tipo: i % 2 ? "alagamento" : "buraco", lng: BOTAFOGO.lng - i * 0.02 }), { ip: "9.9.9.9", endereco: null, agora: AGORA });
       expect(r.status).toBe(200);
     }
-    const r = await processarReporte(repo, entrada({ lat: BOTAFOGO.lat - 0.05 }), { ip: "9.9.9.9", endereco: null, agora: AGORA });
+    const r = await processarReporte(repo, entrada({ lng: BOTAFOGO.lng - 0.1 }), { ip: "9.9.9.9", endereco: null, agora: AGORA });
     expect(r.status).toBe(429);
   });
 
-  it("ponto fora do Rio é recusado sem gravar nada", async () => {
+  it("reporte em Niterói é aceito e sai com o município e o bairro da própria cidade", async () => {
+    const { repo } = bancoFalso();
+    const r = await processarReporte(repo, entrada({ lat: -22.905, lng: -43.108 }), { ip: "1.1.1.1", endereco: { rua: "Rua Gavião Peixoto", bairro: "Icaraí" }, agora: AGORA });
+    if (r.status !== 200) throw new Error("esperava 200");
+    expect(r.corpo.decisao).toBe("publicar");
+    expect(r.corpo.evento).toMatchObject({ municipio: "Niterói", municipio_ibge: 3303302, bairro: "Icaraí" });
+  });
+
+  it("fora da capital sem bairro conhecido, o bairro é o nome do município (nunca um bairro da capital)", async () => {
+    const { repo } = bancoFalso();
+    const r = await processarReporte(repo, entrada({ lat: -22.371, lng: -41.786 }), { ip: "1.1.1.1", endereco: null, agora: AGORA });
+    if (r.status !== 200) throw new Error("esperava 200");
+    expect(r.corpo.evento).toMatchObject({ municipio: "Macaé", bairro: "Macaé" });
+  });
+
+  it("ponto no meio da Baía de Guanabara é recusado, com motivo, sem gravar nada", async () => {
+    const { repo, eventos, registros } = bancoFalso();
+    const r = await processarReporte(repo, entrada({ lat: -22.86, lng: -43.15 }), { ip: "1.1.1.1", endereco: null, agora: AGORA });
+    if (r.status !== 200) throw new Error("esperava 200");
+    expect(r.corpo.decisao).toBe("recusar");
+    expect(r.corpo.motivo).toMatch(/fora do estado do Rio de Janeiro/);
+    expect(eventos).toHaveLength(0);
+    expect(registros).toHaveLength(0);
+  });
+
+  it("ponto fora do estado é recusado sem gravar nada", async () => {
     const { repo, eventos, registros } = bancoFalso();
     const r = await processarReporte(repo, entrada({ lat: -23.5, lng: -46.6 }), { ip: "1.1.1.1", endereco: null, agora: AGORA });
     if (r.status !== 200) throw new Error("esperava 200");
@@ -160,7 +187,7 @@ describe("peças do reporte", () => {
   });
 
   it("montarEvento: validade por tipo e fonte Usuários", () => {
-    const e = montarEvento(entrada(), null, AGORA);
+    const e = montarEvento(entrada(), null, AGORA, municipioPorNome("Rio de Janeiro")!);
     expect(e.fonte).toBe("Usuários");
     expect(Date.parse(e.expira_em) - Date.parse(e.inicio)).toBe(72 * 3_600_000);
   });

@@ -11,14 +11,14 @@ const cache = new Map<string, EnderecoDoPonto | null>();
 const chaveDe = (p: LatLng) => `${p[0].toFixed(5)}|${p[1].toFixed(5)}`;
 
 export interface EstadoEndereco {
-  /** Rua e bairro do ponto atual; `null` quando não achou (ou fora do Rio); `undefined` enquanto busca. */
+  /** Rua e bairro do ponto atual; `null` quando não achou (ou fora do estado); `undefined` enquanto busca. */
   endereco: EnderecoDoPonto | null | undefined;
   carregando: boolean;
 }
 
 /** Texto de "onde está o ponto": rua e bairro quando achou; senão explica o que houve. */
 export function descricaoDoLocal({ endereco, carregando }: EstadoEndereco, fora = false): string {
-  if (fora) return "Fora da cidade do Rio";
+  if (fora) return "Fora do estado do Rio de Janeiro";
   if (carregando) return "Procurando a rua…";
   return [endereco?.rua, endereco?.bairro].filter(Boolean).join(", ") || "Rua não encontrada: o ponto vale como está";
 }

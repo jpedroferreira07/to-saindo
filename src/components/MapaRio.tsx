@@ -7,7 +7,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 // O bundler reescreve o caminho do worker; aponta para a cópia estática em public/maplibre (versão 6.20.0).
 maplibregl.setWorkerUrl("/maplibre/maplibre-gl-worker.mjs");
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
-import { RIO_BOUNDS, RIO_CENTRO, type LatLng } from "@/lib/geo";
+import { ESTADO_BOUNDS, RIO_CENTRO, type LatLng } from "@/lib/geo";
 import { svgDoIcone } from "@/lib/icones-dados";
 import { caminhoParaLinha, eventosParaPontos, pontoNoCaminho, rumoEntre } from "@/lib/mapa-dados";
 import type { Evento } from "@/lib/eventos";
@@ -172,7 +172,7 @@ export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, 
       maxZoom: 18,
       pitch: vista.current?.pitch ?? (em3d.current ? PITCH_3D : 0),
       bearing: vista.current?.bearing ?? (em3d.current ? BEARING_3D : 0),
-      maxBounds: RIO_BOUNDS as unknown as LngLatBoundsLike,
+      maxBounds: ESTADO_BOUNDS as unknown as LngLatBoundsLike,
       attributionControl: { compact: true },
       // Telas de alta densidade desenham 4x mais pontos; limitar em 1,5 mantém o mapa nítido e bem mais fluido.
       pixelRatio: Math.min(window.devicePixelRatio || 1, 1.5),

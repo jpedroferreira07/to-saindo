@@ -3,7 +3,7 @@ import { normalizar, resolverBairro } from "./bairros";
 import { listarOcorrencias } from "./api";
 import { estaAtivo, eventosExemplo, horaDoRio, lerLinhaDoBanco } from "./eventos";
 import { FILTROS_PADRAO, filtrarEventos, lerFiltros, maisNovosPrimeiro, paraQuery, slugDoBairro } from "./filtros";
-import { dentroDoRio, distanciaAoSegmentoKm, distanciaKm } from "./geo";
+import { dentroDoRetanguloDoEstado, distanciaAoSegmentoKm, distanciaKm } from "./geo";
 import { caminhoParaLinha, circuloPoligono, eventosParaPontos, nomeDoBalao, pontoNoCaminho, rumoEntre } from "./mapa-dados";
 import { MODOS } from "./modos";
 import { CHAVE_MUDO, GerenteDeSom, type AudioLike } from "./som";
@@ -144,10 +144,11 @@ describe("dados do mapa", () => {
   });
 });
 
-describe("limite do Rio", () => {
-  it("aceita o Centro e recusa São Paulo", () => {
-    expect(dentroDoRio(-22.9, -43.2)).toBe(true);
-    expect(dentroDoRio(-23.55, -46.63)).toBe(false);
+describe("limite do estado (retângulo, usado no navegador)", () => {
+  it("aceita o Centro e Niterói e recusa São Paulo", () => {
+    expect(dentroDoRetanguloDoEstado(-22.905, -43.108)).toBe(true);
+    expect(dentroDoRetanguloDoEstado(-22.9, -43.2)).toBe(true);
+    expect(dentroDoRetanguloDoEstado(-23.55, -46.63)).toBe(false);
   });
 });
 
@@ -270,18 +271,30 @@ describe("som", () => {
 import { mudouDeLugar, regiaoDoPonto } from "./regiao";
 
 describe("região da pessoa (Perto de mim)", () => {
-  it("acha o bairro mais perto dentro do Rio", () => {
-    const r = regiaoDoPonto(-22.9711, -43.1863); // Copacabana
+  it("acha o bairro mais perto dentro da capital", async () => {
+    const r = await regiaoDoPonto(-22.9711, -43.1863); // Copacabana
     expect(r.situacao).toBe("dentro");
     if (r.situacao === "dentro") {
+      expect(r.municipio.nome).toBe("Rio de Janeiro");
       expect(r.bairro.nome).toBe("Copacabana");
       expect(r.slug).toBe("copacabana");
     }
   });
 
-  it("fora do Rio e coordenada inválida viram 'fora-do-rio'", () => {
-    expect(regiaoDoPonto(-23.55, -46.63).situacao).toBe("fora-do-rio"); // São Paulo
-    expect(regiaoDoPonto(Number.NaN, -43.2).situacao).toBe("fora-do-rio");
+  it("fora da capital a região é o município (Icaraí fica em Niterói)", async () => {
+    const r = await regiaoDoPonto(-22.905, -43.108);
+    expect(r.situacao).toBe("dentro");
+    if (r.situacao === "dentro") {
+      expect(r.municipio.nome).toBe("Niterói");
+      expect(r.bairro.nome).toBe("Niterói");
+      expect(r.slug).toBe("niteroi");
+    }
+  });
+
+  it("fora do estado, no mar e coordenada inválida viram 'fora-do-estado'", async () => {
+    expect((await regiaoDoPonto(-23.55, -46.63)).situacao).toBe("fora-do-estado"); // São Paulo
+    expect((await regiaoDoPonto(-23.2, -43.1)).situacao).toBe("fora-do-estado"); // oceano
+    expect((await regiaoDoPonto(Number.NaN, -43.2)).situacao).toBe("fora-do-estado");
   });
 
   it("só reavalia quando a pessoa andou o bastante", () => {
@@ -322,7 +335,9 @@ describe("conta: validações", () => {
   it("rota: aceita a válida e explica cada problema", () => {
     expect(validarRota(base)).toBeNull();
     expect(validarRota({ ...base, destino: null })).toMatch(/para onde/);
-    expect(validarRota({ ...base, destino: { nome: "SP", lat: -23.55, lng: -46.63 } })).toMatch(/fora do Rio/);
+    expect(validarRota({ ...base, destino: { nome: "SP", lat: -23.55, lng: -46.63 } })).toMatch(/fora do estado do Rio de Janeiro/);
+    expect(validarRota({ ...base, destino: { nome: "Caxias", lat: -22.7856, lng: -43.3117 } })).toBeNull(); // Duque de Caxias
+    expect(validarRota({ ...base, origem: { nome: "Icaraí", lat: -22.905, lng: -43.108 } })).toBeNull(); // Niterói
     expect(validarRota({ ...base, destino: base.origem })).toMatch(/mesmo lugar/);
     expect(validarRota({ ...base, chegada: "25:00" })).toMatch(/hora/);
     expect(validarRota({ ...base, dias: [] })).toMatch(/dia da semana/);

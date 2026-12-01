@@ -2,7 +2,9 @@ import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { LIMITE_TEXTO, MIN_TEXTO, resolverBairroMaisPerto, tituloDoReporte } from "../api";
-import { dentroDoRio, distanciaKm } from "../geo";
+import { distanciaKm } from "../geo";
+import { municipioDoPonto } from "../municipio-do-ponto";
+import { CAPITAL, type Municipio } from "../municipios";
 import { LISTA_TIPOS, TIPOS, type EventoTipo } from "../tipos";
 
 /**
@@ -56,6 +58,8 @@ export interface NovoEvento {
   lat: number;
   lng: number;
   bairro: string;
+  municipio: string;
+  municipio_ibge: number;
   inicio: string;
   expira_em: string;
   fonte: string;
@@ -120,10 +124,12 @@ export function acharParecido(candidatos: readonly LinhaEvento[], tipo: EventoTi
   return melhor;
 }
 
-export function montarEvento(entrada: EntradaReporte, endereco: EnderecoConfiavel | null, agora: Date): NovoEvento {
+export function montarEvento(entrada: EntradaReporte, endereco: EnderecoConfiavel | null, agora: Date, municipio: Municipio): NovoEvento {
   const tipo = entrada.tipo ?? "outro";
   const rua = limparTrecho(endereco?.rua, 120);
-  const bairro = limparTrecho(endereco?.bairro, 80) ?? resolverBairroMaisPerto(entrada.lat, entrada.lng);
+  // Só a capital tem lista de bairros: nas outras cidades, sem bairro da fonte o bairro é o nome da cidade.
+  const bairro =
+    limparTrecho(endereco?.bairro, 80) ?? (municipio.ibge === CAPITAL.ibge ? resolverBairroMaisPerto(entrada.lat, entrada.lng) : municipio.nome);
   return {
     tipo,
     // Título só com tipo + rua: o texto livre fica de fora até o agente conferir (privacidade).
@@ -131,6 +137,8 @@ export function montarEvento(entrada: EntradaReporte, endereco: EnderecoConfiave
     lat: entrada.lat,
     lng: entrada.lng,
     bairro,
+    municipio: municipio.nome,
+    municipio_ibge: municipio.ibge,
     inicio: agora.toISOString(),
     expira_em: new Date(agora.getTime() + TIPOS[tipo].validadeH * 3_600_000).toISOString(),
     fonte: "Usuários",
@@ -148,8 +156,9 @@ export async function processarReporte(
   contexto: { ip: string; endereco: EnderecoConfiavel | null; agora?: Date },
 ): Promise<RespostaReporte> {
   const agora = contexto.agora ?? new Date();
-  if (!dentroDoRio(entrada.lat, entrada.lng)) {
-    return { status: 200, corpo: { decisao: "recusar", motivo: "O ponto está fora da cidade do Rio de Janeiro." } };
+  const municipio = municipioDoPonto(entrada.lat, entrada.lng);
+  if (!municipio) {
+    return { status: 200, corpo: { decisao: "recusar", motivo: "O ponto está fora do estado do Rio de Janeiro." } };
   }
   const dispositivoHash = hashear(entrada.dispositivo);
   const ipHash = hashear(contexto.ip);
@@ -176,7 +185,7 @@ export async function processarReporte(
     return { status: 200, corpo: { decisao: "juntar", evento } };
   }
 
-  const evento = await repo.criarEvento(montarEvento(entrada, contexto.endereco, agora));
+  const evento = await repo.criarEvento(montarEvento(entrada, contexto.endereco, agora, municipio));
   await repo.registrar({ ...base, status: "pendente", event_id: evento.id, motivo: null });
   return { status: 200, corpo: { decisao: "publicar", evento } };
 }

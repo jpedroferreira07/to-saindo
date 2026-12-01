@@ -1,5 +1,6 @@
 import { BAIRROS, type Bairro } from "./bairros";
-import { dentroDoRio, distanciaKm, type LatLng } from "./geo";
+import { dentroDoRetanguloDoEstado, distanciaKm, type LatLng } from "./geo";
+import { CAPITAL, type Municipio } from "./municipios";
 import { slugDoBairro } from "./filtros";
 
 /** Acima disto o bairro mais perto da lista já não descreve bem onde a pessoa está. */
@@ -8,16 +9,24 @@ export const DISTANCIA_MAXIMA_KM = 8;
 export const MOVIMENTO_MINIMO_KM = 0.15;
 
 export type Regiao =
-  | { situacao: "dentro"; bairro: Bairro; slug: string; distanciaKm: number }
+  | { situacao: "dentro"; municipio: Municipio; bairro: Bairro; slug: string; distanciaKm: number }
   | { situacao: "sem-bairro" }
-  | { situacao: "fora-do-rio" };
+  | { situacao: "fora-do-estado" };
 
 /**
- * Em que região da lista a pessoa está, pelo bairro de centro mais próximo.
- * A lista é pequena e os centros são aproximados: o resultado é "perto de X", nunca um limite exato de bairro.
+ * Onde a pessoa está: o município pelo desenho do estado e, na capital, o bairro de centro mais próximo.
+ * Fora da capital não há lista de bairros: o "bairro" é o próprio município. O resultado é "perto de X", nunca um limite exato.
+ * É assíncrona porque a malha do estado (~140 KB) só é baixada quando alguém liga a localização.
  */
-export function regiaoDoPonto(lat: number, lng: number): Regiao {
-  if (!Number.isFinite(lat) || !Number.isFinite(lng) || !dentroDoRio(lat, lng)) return { situacao: "fora-do-rio" };
+export async function regiaoDoPonto(lat: number, lng: number): Promise<Regiao> {
+  if (!dentroDoRetanguloDoEstado(lat, lng)) return { situacao: "fora-do-estado" };
+  const { municipioDoPonto } = await import("./municipio-do-ponto");
+  const municipio = municipioDoPonto(lat, lng);
+  if (!municipio) return { situacao: "fora-do-estado" };
+  if (municipio.ibge !== CAPITAL.ibge) {
+    const bairro: Bairro = { nome: municipio.nome, lat: municipio.lat, lng: municipio.lng };
+    return { situacao: "dentro", municipio, bairro, slug: municipio.slug, distanciaKm: distanciaKm([lat, lng], [municipio.lat, municipio.lng]) };
+  }
   let melhor: Bairro | null = null;
   let menor = Number.POSITIVE_INFINITY;
   for (const b of BAIRROS) {
@@ -28,7 +37,7 @@ export function regiaoDoPonto(lat: number, lng: number): Regiao {
     }
   }
   if (!melhor || menor > DISTANCIA_MAXIMA_KM) return { situacao: "sem-bairro" };
-  return { situacao: "dentro", bairro: melhor, slug: slugDoBairro(melhor.nome), distanciaKm: menor };
+  return { situacao: "dentro", municipio, bairro: melhor, slug: slugDoBairro(melhor.nome), distanciaKm: menor };
 }
 
 /** Andou o bastante para valer uma nova leitura? */

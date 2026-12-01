@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { dentroDoRio } from "../geo";
+import { municipioDoPonto } from "../municipio-do-ponto";
 
 /**
  * Busca de endereços pelo Nominatim (OpenStreetMap), restrita à cidade do Rio.
@@ -19,6 +19,7 @@ export interface Endereco {
   lat: number;
   lng: number;
   bairro?: string;
+  municipio?: string;
 }
 
 const esquemaResposta = z.array(
@@ -63,7 +64,7 @@ function nomeCurto(displayName: string): string {
   return displayName.split(",").slice(0, 3).join(",").trim().slice(0, 200);
 }
 
-/** Procura um endereço ou lugar. Devolve só resultados dentro da cidade do Rio de Janeiro. */
+/** Procura um endereço ou lugar. Devolve só resultados dentro do estado do Rio de Janeiro (pelo desenho do estado). */
 export async function buscarEndereco(consulta: string, limite = 5): Promise<Endereco[]> {
   const q = consulta.trim().replace(/\s+/g, " ").slice(0, 160);
   if (q.length < 3) return [];
@@ -73,12 +74,12 @@ export async function buscarEndereco(consulta: string, limite = 5): Promise<Ende
 
   const params = new URLSearchParams({
     format: "jsonv2",
-    limit: String(Math.min(limite * 3, 15)), // pede a mais: parte cai fora do Rio no filtro abaixo
+    limit: String(Math.min(limite * 3, 15)), // pede a mais: parte cai fora do estado no filtro abaixo
     countrycodes: "br",
-    viewbox: "-43.80,-22.74,-43.09,-23.09",
+    viewbox: "-44.89,-20.76,-40.95,-23.37",
     bounded: "1",
     addressdetails: "1",
-    q: /rio de janeiro/i.test(q) ? q : `${q}, Rio de Janeiro`,
+    q: /\b(rj|rio de janeiro)\b/i.test(q) ? q : `${q}, RJ`,
   });
 
   const dados = await naFila(async () => {
@@ -95,13 +96,12 @@ export async function buscarEndereco(consulta: string, limite = 5): Promise<Ende
   for (const item of dados) {
     const lat = Number(item.lat);
     const lng = Number(item.lon);
-    if (!Number.isFinite(lat) || !Number.isFinite(lng) || !dentroDoRio(lat, lng)) continue;
-    const cidade = item.address?.city ?? item.address?.municipality ?? item.address?.town ?? "";
-    // O retângulo também pega Niterói, Caxias, São Gonçalo etc.: só vale a cidade do Rio.
-    if (cidade && cidade !== "Rio de Janeiro") continue;
-    if (!cidade && !/Rio de Janeiro/.test(item.display_name)) continue;
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+    // O retângulo pega Minas e o mar: só vale o que cai dentro de algum município do estado.
+    const municipio = municipioDoPonto(lat, lng);
+    if (!municipio) continue;
     const bairro = item.address?.suburb ?? item.address?.neighbourhood ?? item.address?.city_district;
-    resultado.push({ nome: nomeCurto(item.display_name), lat, lng, bairro: bairro?.slice(0, 80) });
+    resultado.push({ nome: nomeCurto(item.display_name), lat, lng, bairro: bairro?.slice(0, 80), municipio: municipio.nome });
     if (resultado.length >= limite) break;
   }
 
@@ -114,6 +114,7 @@ export async function buscarEndereco(consulta: string, limite = 5): Promise<Ende
 export interface EnderecoDoPonto {
   rua?: string;
   bairro?: string;
+  municipio?: string;
 }
 
 const esquemaReverso = z.object({
@@ -138,11 +139,12 @@ const esquemaReverso = z.object({
 const cacheReverso = new Map<string, { em: number; dados: EnderecoDoPonto | null }>();
 
 /**
- * Procura a rua do ponto (busca reversa). Devolve `null` se o ponto não é da cidade do Rio.
+ * Procura a rua do ponto (busca reversa). Devolve `null` se o ponto está fora do estado do Rio de Janeiro ou no mar.
  * A chave de cache arredonda para ~11 m (4 casas), para o alfinete parado não repetir a chamada.
  */
 export async function enderecoDoPonto(lat: number, lng: number): Promise<EnderecoDoPonto | null> {
-  if (!dentroDoRio(lat, lng)) return null;
+  const municipio = municipioDoPonto(lat, lng);
+  if (!municipio) return null;
   const chave = `${lat.toFixed(4)}|${lng.toFixed(4)}`;
   const guardado = cacheReverso.get(chave);
   if (guardado && Date.now() - guardado.em < VALIDADE_CACHE_MS) return guardado.dados;
@@ -159,15 +161,12 @@ export async function enderecoDoPonto(lat: number, lng: number): Promise<Enderec
   });
 
   const a = bruto.address;
-  const cidade = a?.city ?? a?.municipality ?? a?.town ?? "";
-  // Ponto na divisa pode cair em Niterói, Duque de Caxias etc.: só vale a cidade do Rio.
-  const dados: EnderecoDoPonto | null =
-    cidade && cidade !== "Rio de Janeiro"
-      ? null
-      : {
-          rua: (a?.road ?? a?.pedestrian ?? a?.footway ?? a?.cycleway ?? a?.path)?.slice(0, 120),
-          bairro: (a?.suburb ?? a?.neighbourhood ?? a?.city_district)?.slice(0, 80),
-        };
+  // A cidade vem do desenho do estado, não do nome que o OpenStreetMap devolve (ponto na divisa pode vir com o município vizinho).
+  const dados: EnderecoDoPonto = {
+    rua: (a?.road ?? a?.pedestrian ?? a?.footway ?? a?.cycleway ?? a?.path)?.slice(0, 120),
+    bairro: (a?.suburb ?? a?.neighbourhood ?? a?.city_district)?.slice(0, 80),
+    municipio: municipio.nome,
+  };
 
   if (cacheReverso.size >= MAX_CACHE) cacheReverso.delete(cacheReverso.keys().next().value as string);
   cacheReverso.set(chave, { em: Date.now(), dados });

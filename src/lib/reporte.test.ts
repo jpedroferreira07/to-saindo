@@ -23,7 +23,7 @@ describe("descricaoDoLocal", () => {
     expect(descricaoDoLocal({ endereco: { bairro: "Tijuca" }, carregando: false })).toBe("Tijuca");
     expect(descricaoDoLocal({ endereco: undefined, carregando: true })).toBe("Procurando a rua…");
     expect(descricaoDoLocal({ endereco: null, carregando: false })).toMatch(/Rua não encontrada/);
-    expect(descricaoDoLocal({ endereco: null, carregando: false }, true)).toBe("Fora da cidade do Rio");
+    expect(descricaoDoLocal({ endereco: null, carregando: false }, true)).toBe("Fora do estado do Rio de Janeiro");
   });
 });
 
@@ -44,7 +44,7 @@ describe("enviarReporte (plano B, sem servidor)", () => {
     expect(r.dados.evento?.lat).toBe(-22.9519);
   });
 
-  it("recusa ponto fora do Rio antes de enviar", async () => {
-    await expect(enviarReporte({ texto: "Teste de ponto fora", lat: 0, lng: 0, dispositivo: "t" })).rejects.toThrow(/fora do Rio/);
+  it("recusa ponto fora do estado antes de enviar", async () => {
+    await expect(enviarReporte({ texto: "Teste de ponto fora", lat: 0, lng: 0, dispositivo: "t" })).rejects.toThrow(/fora do estado do Rio de Janeiro/);
   });
 });

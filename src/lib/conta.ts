@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { dentroDoRio } from "./geo";
+import { dentroDoRetanguloDoEstado } from "./geo";
 import { clienteNavegador } from "./supabase-cliente";
 
 /* ---------- Validações (puras, testadas) ---------- */
@@ -73,7 +73,7 @@ export function validarRota(r: NovaRota): string | null {
   if (!r.origem) return "Escolha de onde você sai.";
   if (!r.destino) return "Escolha para onde você vai.";
   for (const p of [r.origem, r.destino]) {
-    if (!dentroDoRio(p.lat, p.lng)) return `"${p.nome}" fica fora do Rio de Janeiro. O app cobre só a cidade.`;
+    if (!dentroDoRetanguloDoEstado(p.lat, p.lng)) return `"${p.nome}" fica fora do estado do Rio de Janeiro. O app cobre só o estado.`;
   }
   if (r.origem.lat === r.destino.lat && r.origem.lng === r.destino.lng) return "A saída e o destino são o mesmo lugar.";
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(r.chegada)) return "Informe a hora em que você quer chegar.";

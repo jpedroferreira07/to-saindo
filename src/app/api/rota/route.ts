@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { dentroDoRio } from "@/lib/geo";
+import { dentroDoEstado } from "@/lib/municipio-do-ponto";
 import { MODOS_ROTA, rotaPelasRuas } from "@/lib/roteamento";
 import { dentroDoLimite, ipDe } from "@/lib/servidor/limite-taxa";
 
@@ -25,8 +25,8 @@ export async function POST(request: Request) {
   const entrada = esquema.safeParse(corpo);
   if (!entrada.success) return NextResponse.json({ erro: "Informe origem e destino como [lng, lat]." }, { status: 400 });
   const { origem, destino } = entrada.data;
-  if (!dentroDoRio(origem[1], origem[0]) || !dentroDoRio(destino[1], destino[0])) {
-    return NextResponse.json({ erro: "Origem e destino precisam estar dentro do Rio." }, { status: 400 });
+  if (!dentroDoEstado(origem[1], origem[0]) || !dentroDoEstado(destino[1], destino[0])) {
+    return NextResponse.json({ erro: "Origem e destino precisam estar dentro do estado do Rio de Janeiro." }, { status: 400 });
   }
   const modo = (entrada.data.modo ?? "carro") as (typeof MODOS_ROTA)[number];
   try {
