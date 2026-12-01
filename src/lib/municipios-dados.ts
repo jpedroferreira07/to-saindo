@@ -70,7 +70,7 @@ export const MUNICIPIOS: readonly Municipio[] = [
   {"nome":"Petrópolis","ibge":3303906,"slug":"petropolis","regiao":"Serrana","lat":-22.3979,"lng":-43.1566},
   {"nome":"Pinheiral","ibge":3303955,"slug":"pinheiral","regiao":"Sul","lat":-22.5435,"lng":-43.9976},
   {"nome":"Piraí","ibge":3304003,"slug":"pirai","regiao":"Sul","lat":-22.6334,"lng":-43.901},
-  {"nome":"Porciúncula","ibge":3304102,"slug":"porciuncula","regiao":"Noroeste","lat":-20.9061,"lng":-41.9693},
+  {"nome":"Porciúncula","ibge":3304102,"slug":"porciuncula","regiao":"Noroeste","lat":-20.9039,"lng":-41.963},
   {"nome":"Porto Real","ibge":3304110,"slug":"porto-real","regiao":"Sul","lat":-22.4409,"lng":-44.326},
   {"nome":"Quatis","ibge":3304128,"slug":"quatis","regiao":"Sul","lat":-22.3549,"lng":-44.2372},
   {"nome":"Queimados","ibge":3304144,"slug":"queimados","regiao":"Baixada","lat":-22.7255,"lng":-43.5855},

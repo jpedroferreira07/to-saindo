@@ -48,6 +48,11 @@ describe("município de um ponto", () => {
     expect(fora).toEqual([]);
   });
 
+  it("o centro de cada um dos 92 municípios cai dentro do próprio município (senão as ocorrências dele seriam descartadas)", () => {
+    const fora = MUNICIPIOS.filter((m) => municipioDoPonto(m.lat, m.lng)?.ibge !== m.ibge).map((m) => m.nome);
+    expect(fora).toEqual([]);
+  });
+
   it("dentroDoRetanguloDoEstado é a versão barata, sem o desenho do estado", () => {
     expect(dentroDoRetanguloDoEstado(-22.905, -43.108)).toBe(true);
     expect(dentroDoRetanguloDoEstado(-23.55, -46.63)).toBe(false);

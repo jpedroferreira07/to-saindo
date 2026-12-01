@@ -40,9 +40,37 @@ function centro(geometria) {
       a += f; cx += (x0 + x1) * f; cy += (y0 + y1) * f;
     }
     a /= 2;
-    if (!melhor || Math.abs(a) > Math.abs(melhor.a)) melhor = { a, lng: cx / (6 * a), lat: cy / (6 * a) };
+    if (!melhor || Math.abs(a) > Math.abs(melhor.a)) melhor = { a, anel, lng: cx / (6 * a), lat: cy / (6 * a) };
+  }
+  // Município de forma irregular (Porciúncula): o centro de massa pode cair fora dele. Aí vale o ponto de uma grade que está
+  // dentro do polígono e mais perto do centro de massa, para as ocorrências do município não serem descartadas.
+  if (!dentro(melhor.lng, melhor.lat, melhor.anel)) {
+    const xs = melhor.anel.map((p) => p[0]), ys = melhor.anel.map((p) => p[1]);
+    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    let melhorPonto = null;
+    for (let i = 1; i < 60; i++) {
+      for (let j = 1; j < 60; j++) {
+        const x = x0 + ((x1 - x0) * i) / 60, y = y0 + ((y1 - y0) * j) / 60;
+        if (!dentro(x, y, melhor.anel)) continue;
+        const d = (x - melhor.lng) ** 2 + (y - melhor.lat) ** 2;
+        if (!melhorPonto || d < melhorPonto.d) melhorPonto = { d, x, y };
+      }
+    }
+    if (!melhorPonto) throw new Error("Não achei um ponto dentro do município");
+    melhor.lng = melhorPonto.x;
+    melhor.lat = melhorPonto.y;
   }
   return { lat: Number(melhor.lat.toFixed(4)), lng: Number(melhor.lng.toFixed(4)) };
+}
+
+/** Ponto dentro de um anel (ray casting). */
+function dentro(x, y, anel) {
+  let d = false;
+  for (let i = 0, j = anel.length - 1; i < anel.length; j = i++) {
+    const [xi, yi] = anel[i], [xj, yj] = anel[j];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) d = !d;
+  }
+  return d;
 }
 
 const lista = await baixar(`${IBGE}/v1/localidades/estados/33/municipios`);
