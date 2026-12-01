@@ -28,15 +28,17 @@ interface ResultadoFonte {
   inseridos: number;
   ignorados: number;
   erro?: string;
+  /** Falhas parciais: o que foi coletado foi gravado, mas alguma fonte interna não respondeu. */
+  avisos?: string[];
 }
 
 async function gravar(coleta: Coleta): Promise<ResultadoFonte> {
-  if (coleta.linhas.length === 0) return { fonte: coleta.fonte, inseridos: 0, ignorados: coleta.descartadas };
+  if (coleta.linhas.length === 0) return { fonte: coleta.fonte, inseridos: 0, ignorados: coleta.descartadas, avisos: coleta.avisos };
   const { error, count } = await clienteServico()
     .from("events")
     .upsert(coleta.linhas, { onConflict: "fonte,id_externo", count: "exact" });
   if (error) throw new Error(`${coleta.fonte}: ${error.message}`);
-  return { fonte: coleta.fonte, inseridos: count ?? coleta.linhas.length, ignorados: coleta.descartadas };
+  return { fonte: coleta.fonte, inseridos: count ?? coleta.linhas.length, ignorados: coleta.descartadas, avisos: coleta.avisos };
 }
 
 async function coletar(request: Request) {

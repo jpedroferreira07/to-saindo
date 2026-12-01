@@ -3,7 +3,8 @@ import { classificarChuva, lerChuvas } from "./alertario";
 import { lerCemaden } from "./cemaden";
 import { filtrarValidas, nomeProprio, textoDoXml } from "./comum";
 import { coletarFogoCruzado, dataDoFogoCruzado, lerOcorrencias } from "./fogocruzado";
-import { bairroCitado, classificar, expiraNoticia, lerNoticias } from "./noticias";
+import { FONTES_NOTICIAS, FONTE_CAPITAL, type FonteNoticia } from "./fontes-noticias";
+import { bairroCitado, classificar, coletarNoticias, expiraNoticia, lerNoticias, municipioCitado } from "./noticias";
 import { normalizar } from "../bairros";
 
 const AGORA = new Date("2026-11-28T15:30:00Z"); // 12h30 no Rio
@@ -260,3 +261,125 @@ describe("comum", () => {
     expect(r.descartadas).toBe(5);
   });
 });
+
+describe("Notícias do estado: município citado", () => {
+  const jornal: FonteNoticia = { nome: "O São Gonçalo", url: "https://exemplo.test/feed", regiao: "Leste", agregador: false };
+  const agregador: FonteNoticia = { nome: "Google Notícias", url: "https://exemplo.test/google", regiao: "Leste", agregador: true };
+  const citado = (titulo: string, fonte: FonteNoticia) => {
+    const r = municipioCitado(normalizar(titulo), fonte);
+    return r ? [r.municipio.nome, r.bairro] : null;
+  };
+
+  it("acha o município e usa o nome dele como bairro", () => {
+    expect(citado("Tiroteio deixa feridos em São Gonçalo", jornal)).toEqual(["São Gonçalo", "São Gonçalo"]);
+    expect(citado("Acidente na Ponte Rio-Niterói deixa feridos em Niterói", jornal)).toEqual(["Niterói", "Niterói"]);
+  });
+
+  it("o nome mais longo ganha: Rio das Ostras nunca vira a capital", () => {
+    expect(citado("Alagamento em Rio das Ostras", jornal)).toEqual(["Rio das Ostras", "Rio das Ostras"]);
+    expect(citado("Alagamento em Rio Bonito deixa ruas fechadas", jornal)).toEqual(["Rio Bonito", "Rio Bonito"]);
+  });
+
+  it("'Rio de Janeiro' sozinho é o estado e não localiza nada", () => {
+    expect(citado("Chuva causa alagamentos no estado do Rio de Janeiro", jornal)) .toBeNull();
+    expect(citado("Chuva causa alagamentos no estado do Rio de Janeiro", FONTE_CAPITAL)).toBeNull();
+  });
+
+  it("vale o primeiro município citado no título", () => {
+    expect(citado("Acidente em Duque de Caxias bloqueia a pista para Nova Iguaçu", jornal)?.[0]).toBe("Duque de Caxias");
+  });
+
+  it("capital: bairro da lista só com a busca da capital ou com sinal carioca no texto", () => {
+    expect(citado("Acidente na Tijuca deixa trânsito lento", FONTE_CAPITAL)).toEqual(["Rio de Janeiro", "Tijuca"]);
+    expect(citado("Acidente na Tijuca deixa trânsito lento", jornal)).toBeNull();
+    expect(citado("Acidente na Tijuca, zona norte, deixa trânsito lento", agregador)).toEqual(["Rio de Janeiro", "Tijuca"]);
+  });
+
+  it("Campo Grande: só é o bairro da capital com sinal carioca", () => {
+    expect(citado("Acidente em Campo Grande deixa feridos", agregador)).toBeNull();
+    expect(citado("Acidente em Campo Grande MS deixa feridos", agregador)).toBeNull();
+    expect(citado("Acidente em Campo Grande, na Zona Oeste, deixa feridos", agregador)).toEqual(["Rio de Janeiro", "Campo Grande"]);
+  });
+
+  it("nomes ambíguos: fracos aceitam jornal regional, fortes só com sinal do RJ no texto", () => {
+    expect(citado("Interdição em Bom Jardim", jornal)).toEqual(["Bom Jardim", "Bom Jardim"]);
+    expect(citado("Interdição em Bom Jardim", agregador)).toBeNull();
+    expect(citado("Interdição em Bom Jardim (RJ)", agregador)).toEqual(["Bom Jardim", "Bom Jardim"]);
+    expect(citado("Acidente com ônibus em Mendes", jornal)).toBeNull();
+    expect(citado("Acidente com ônibus em Mendes, no RJ", jornal)).toEqual(["Mendes", "Mendes"]);
+  });
+
+  it("outros estados são descartados", () => {
+    expect(citado("Alagamento em Niterói e em São Paulo", jornal)).toBeNull();
+    expect(citado("Enchente em Resende, Minas Gerais", agregador)).toBeNull();
+  });
+
+  const item = (titulo: string, quando: string, guid: string, fonte?: string) => `<item><title>${titulo}</title>
+    <link>https://exemplo.test/${guid}</link><guid isPermaLink="false">${guid}</guid>
+    <pubDate>${quando}</pubDate>${fonte ? `<source url="https://x.test">${fonte}</source>` : ""}</item>`;
+  const feed = (...itens: string[]) => `<rss><channel>${itens.join("")}</channel></rss>`;
+
+  it("jornal sem <source>: o veículo é o nome da fonte; município e bairro vão na linha", () => {
+    const xml = feed(item("Tiroteio deixa feridos em São Gonçalo", "Sat, 28 Nov 2026 14:00:00 GMT", "sg1"));
+    const { linhas } = lerNoticias(xml, AGORA, jornal);
+    expect(linhas).toHaveLength(1);
+    expect(linhas[0]).toMatchObject({
+      tipo: "tiroteio", fonte: "O São Gonçalo", municipio: "São Gonçalo", municipio_ibge: 3304904, bairro: "São Gonçalo",
+      descricao: "Localização aproximada (centro da cidade citada na notícia).",
+    });
+  });
+
+  it("deslizamento vira ocorrência de severidade 2", () => {
+    const xml = feed(item("Deslizamento de terra atinge casas em Petrópolis", "Sat, 28 Nov 2026 14:00:00 GMT", "p1"));
+    expect(lerNoticias(xml, AGORA, jornal).linhas[0]).toMatchObject({ tipo: "outro", severidade: 2, municipio: "Petrópolis" });
+  });
+
+  it("notícia de mais de 24 h fica de fora (o filtro de data é nosso, o Google ignora o dele)", () => {
+    const xml = feed(item("Tiroteio deixa feridos em São Gonçalo", "Thu, 26 Nov 2026 14:00:00 GMT", "velha"));
+    expect(lerNoticias(xml, AGORA, jornal).linhas).toHaveLength(0);
+  });
+
+  it("a mesma notícia em duas fontes vira uma ocorrência só", async () => {
+    const xml = feed(item("Tiroteio deixa feridos em São Gonçalo", "Sat, 28 Nov 2026 14:00:00 GMT", "g1", "G1"));
+    const outro = feed(item("Tiroteio deixa feridos em São Gonçalo, diz polícia", "Sat, 28 Nov 2026 14:30:00 GMT", "g2"));
+    const fontes: FonteNoticia[] = [
+      { ...jornal, url: "https://exemplo.test/a" },
+      { ...agregador, url: "https://exemplo.test/b" },
+    ];
+    const baixar = async (url: string) => (url.endsWith("/a") ? outro : xml);
+    const { linhas } = await coletarNoticias(AGORA, fontes, baixar);
+    expect(linhas).toHaveLength(1);
+    expect(linhas[0].fonte).toBe("O São Gonçalo"); // a primeira da lista (jornal local) ganha
+  });
+
+  it("fonte fora do ar não derruba as outras: a boa grava e o aviso lista a ruim", async () => {
+    const xml = feed(item("Alagamento em Rio das Ostras", "Sat, 28 Nov 2026 14:00:00 GMT", "ro1"));
+    const fontes: FonteNoticia[] = [
+      { ...jornal, nome: "Quebrado", url: "https://exemplo.test/quebrado" },
+      { ...jornal, nome: "Bom", url: "https://exemplo.test/bom" },
+    ];
+    const baixar = async (url: string) => {
+      if (url.includes("quebrado")) throw new Error("HTTP 404");
+      return xml;
+    };
+    const coleta = await coletarNoticias(AGORA, fontes, baixar);
+    expect(coleta.linhas).toHaveLength(1);
+    expect(coleta.avisos).toEqual([expect.stringContaining("Quebrado")]);
+  });
+
+  it("todas as fontes fora do ar é erro (a rota de coleta mostra que a fonte inteira falhou)", async () => {
+    const baixar = async () => {
+      throw new Error("sem rede");
+    };
+    await expect(coletarNoticias(AGORA, [jornal, agregador], baixar)).rejects.toThrow(/todas as fontes/i);
+  });
+
+  it("a lista de fontes tem 1 busca da capital, jornais e buscas por região, com URLs https únicas", () => {
+    expect(FONTES_NOTICIAS.filter((f) => f.capital)).toHaveLength(1);
+    expect(FONTES_NOTICIAS.filter((f) => !f.agregador).length).toBeGreaterThanOrEqual(8);
+    expect(FONTES_NOTICIAS.filter((f) => f.agregador).length).toBeGreaterThanOrEqual(8);
+    expect(FONTES_NOTICIAS.every((f) => f.url.startsWith("https://"))).toBe(true);
+    expect(new Set(FONTES_NOTICIAS.map((f) => f.url)).size).toBe(FONTES_NOTICIAS.length);
+  });
+});
+

@@ -33,6 +33,8 @@ export interface Coleta {
   fonte: string;
   linhas: LinhaEvento[];
   descartadas: number;
+  /** Fontes ou itens que falharam sem derrubar a coleta (ex.: um jornal fora do ar). */
+  avisos?: string[];
 }
 
 /**
