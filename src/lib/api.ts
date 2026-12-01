@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { resolverBairro } from "./bairros";
-import { estaAtivo, eventosExemplo, lerLinhaDoBanco, noticiasExemplo, type Evento } from "./eventos";
+import { estaAtivo, eventosExemplo, lerLinhaDoBanco, type Evento } from "./eventos";
 import { comprimentoKm, dentroDoRio, type LatLng } from "./geo";
 import { rotaOsrm, type ModoRota } from "./roteamento";
 import { categoriaDo, ehTipo, TIPOS, type EventoTipo } from "./tipos";
@@ -27,23 +27,15 @@ async function pedir(url: string, init?: RequestInit): Promise<unknown> {
 
 /* ---------- Ocorrências ---------- */
 
-/**
- * Soma o histórico de notícias de exemplo às ocorrências, sem tirar nenhuma real. Fica só na tela: nunca vai para o banco, não gera
- * aviso de "perto de você" (que ignora exemplos) e cada cartão leva o selo "exemplo".
- */
-export function comNoticiasDeExemplo(eventos: readonly Evento[], agora: Date): Evento[] {
-  const ids = new Set(eventos.map((e) => e.id));
-  return [...eventos, ...noticiasExemplo(agora).filter((e) => !ids.has(e.id) && estaAtivo(e, agora))];
-}
-
 export async function listarOcorrencias(agora: Date = new Date()): Promise<Resposta<Evento[]>> {
   try {
     const bruto = await pedir("/api/ocorrencias");
     const linhas = z.array(z.unknown()).parse(bruto);
     const eventos = linhas.map(lerLinhaDoBanco).filter((e): e is Evento => e !== null && estaAtivo(e, agora));
-    return { dados: comNoticiasDeExemplo(eventos, agora), origem: "servidor" };
+    return { dados: eventos, origem: "servidor" };
   } catch {
-    return { dados: comNoticiasDeExemplo(eventosExemplo(agora).filter((e) => estaAtivo(e, agora)), agora), origem: "exemplo" };
+    // Servidor fora do ar: ocorrências fictícias, com selo "exemplo" e aviso na tela (origem "exemplo").
+    return { dados: eventosExemplo(agora).filter((e) => estaAtivo(e, agora)), origem: "exemplo" };
   }
 }
 
