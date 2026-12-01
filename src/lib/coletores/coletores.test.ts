@@ -280,6 +280,13 @@ describe("Notícias do estado: município citado", () => {
     expect(citado("Alagamento em Rio Bonito deixa ruas fechadas", jornal)).toEqual(["Rio Bonito", "Rio Bonito"]);
   });
 
+  it("nome de rio não é a cidade: 'Rio Paraíba do Sul transborda em Aperibé' é Aperibé", () => {
+    expect(citado("Rio Paraíba do Sul transborda em bairro de Aperibé", jornal)).toEqual(["Aperibé", "Aperibé"]);
+    expect(citado("Cheia do rio Macaé deixa moradores ilhados", jornal)).toBeNull();
+    // "Rio das Ostras" e "Rio Bonito" são cidades, não rios.
+    expect(citado("Alagamento em Rio das Ostras", jornal)).toEqual(["Rio das Ostras", "Rio das Ostras"]);
+  });
+
   it("'Rio de Janeiro' sozinho é o estado e não localiza nada", () => {
     expect(citado("Chuva causa alagamentos no estado do Rio de Janeiro", jornal)) .toBeNull();
     expect(citado("Chuva causa alagamentos no estado do Rio de Janeiro", FONTE_CAPITAL)).toBeNull();
@@ -374,8 +381,8 @@ describe("Notícias do estado: município citado", () => {
     await expect(coletarNoticias(AGORA, [jornal, agregador], baixar)).rejects.toThrow(/todas as fontes/i);
   });
 
-  it("a lista de fontes tem 1 busca da capital, jornais e buscas por região, com URLs https únicas", () => {
-    expect(FONTES_NOTICIAS.filter((f) => f.capital)).toHaveLength(1);
+  it("a lista de fontes tem buscas da capital, jornais e buscas por região, com URLs https únicas", () => {
+    expect(FONTES_NOTICIAS.filter((f) => f.capital).length).toBeGreaterThanOrEqual(1);
     expect(FONTES_NOTICIAS.filter((f) => !f.agregador).length).toBeGreaterThanOrEqual(8);
     expect(FONTES_NOTICIAS.filter((f) => f.agregador).length).toBeGreaterThanOrEqual(8);
     expect(FONTES_NOTICIAS.every((f) => f.url.startsWith("https://"))).toBe(true);

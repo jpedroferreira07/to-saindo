@@ -77,7 +77,7 @@ const CONTEXTO_CARIOCA = /\b(carioca|capital|rio de janeiro|zona (norte|sul|oest
 const NOMES_MUNICIPIOS = MUNICIPIOS.filter((m) => m.ibge !== CAPITAL.ibge)
   .map((m) => ({ municipio: m, chave: normalizar(m.nome) }))
   .sort((a, b) => b.chave.length - a.chave.length)
-  .map((n) => ({ ...n, padrao: new RegExp(`\\b${n.chave}\\b`) }));
+  .map((n) => ({ ...n, padrao: new RegExp(`\\b${n.chave}\\b`, "g") }));
 
 export interface LocalCitado {
   municipio: Municipio;
@@ -99,7 +99,8 @@ export function municipioCitado(textoNormalizado: string, fonte: FonteNoticia): 
   let melhor: { indice: number; local: LocalCitado } | null = null;
   let achouMunicipio = false;
   for (const { municipio, chave, padrao } of NOMES_MUNICIPIOS) {
-    const m = padrao.exec(t);
+    // "Rio Paraíba do Sul", "rio Macaé": é o curso d'água, não a cidade. Vale a primeira citação que não vem depois de "rio".
+    const m = [...t.matchAll(padrao)].find((x) => !/\brio $/.test(t.slice(0, x.index)));
     if (!m) continue;
     if (AMBIGUOS_FORTES.has(chave) && !temContextoRJ) continue;
     if (AMBIGUOS_FRACOS.has(chave) && !temContextoRJ && fonte.agregador) continue;

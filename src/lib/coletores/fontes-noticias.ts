@@ -38,6 +38,15 @@ export const FONTE_CAPITAL: FonteNoticia = {
   capital: true,
 };
 
+/** Buscas curtas da capital, por região da cidade: a busca única da capital perde bairros menores. */
+const porBairrosDaCapital = (bairros: readonly string[]): FonteNoticia => ({
+  nome: "Google Notícias",
+  url: google(`"Rio de Janeiro" (${bairros.map((b) => (b.includes(" ") ? `"${b}"` : b)).join(" OR ")}) (${TERMOS.join(" OR ")})`),
+  regiao: "Metropolitana",
+  agregador: true,
+  capital: true,
+});
+
 export const FONTES_NOTICIAS: readonly FonteNoticia[] = [
   { nome: "O São Gonçalo", url: "https://www.osaogoncalo.com.br/feed", regiao: "Leste", agregador: false },
   { nome: "O Fluminense", url: "https://www.ofluminense.com.br/feed", regiao: "Leste", agregador: false },
@@ -48,6 +57,11 @@ export const FONTES_NOTICIAS: readonly FonteNoticia[] = [
   { nome: "RC24h", url: "https://rc24h.com.br/feed/", regiao: "Lagos", agregador: false },
   { nome: "Diário do Vale", url: "https://diariodovale.com.br/feed/", regiao: "Sul", agregador: false },
   { nome: "Terceira Via", url: "https://www.jornalterceiravia.com.br/feed", regiao: "Norte", agregador: false },
+  { nome: "G1 Rio", url: "https://g1.globo.com/rss/g1/rj/rio-de-janeiro/", regiao: "Metropolitana", agregador: false, capital: true },
+  { nome: "G1 Sul do Rio e Costa Verde", url: "https://g1.globo.com/rss/g1/rj/sul-do-rio-costa-verde/", regiao: "Sul", agregador: false },
+  { nome: "G1 Norte Fluminense", url: "https://g1.globo.com/rss/g1/rj/norte-fluminense/", regiao: "Norte", agregador: false },
+  { nome: "Diário do Rio", url: "https://www.diariodorio.com/feed", regiao: "Metropolitana", agregador: false, capital: true },
+  { nome: "Voz das Comunidades", url: "https://vozdascomunidades.com.br/feed/", regiao: "Metropolitana", agregador: false, capital: true },
   { nome: "Agência Brasil", url: "https://agenciabrasil.ebc.com.br/rss/ultimasnoticias/feed.xml", regiao: "Estado", agregador: true },
   FONTE_CAPITAL,
   {
@@ -62,4 +76,10 @@ export const FONTES_NOTICIAS: readonly FonteNoticia[] = [
   { nome: "Google Notícias", url: porCidades(["Campos dos Goytacazes", "Macaé", "São João da Barra"]), regiao: "Norte", agregador: true },
   { nome: "Google Notícias", url: porCidades(["Volta Redonda", "Barra Mansa", "Resende", "Angra dos Reis", "Paraty"]), regiao: "Sul", agregador: true },
   { nome: "Google Notícias", url: porCidades(["Itaperuna", "Santo Antônio de Pádua", "Miracema"]), regiao: "Noroeste", agregador: true },
+  { nome: "Google Notícias", url: porCidades(["Itaguaí", "Seropédica", "Paracambi", "Mangaratiba", "Rio Bonito", "Cachoeiras de Macacu"]), regiao: "Metropolitana", agregador: true },
+  { nome: "Google Notícias", url: porCidades(["Guapimirim", "Itaboraí", "Tanguá", "Saquarema", "Iguaba Grande"]), regiao: "Leste", agregador: true },
+  { nome: "Google Notícias", url: porCidades(["Três Rios", "Vassouras", "Valença", "Barra do Piraí", "Barra Mansa", "Piraí"]), regiao: "Centro-Sul", agregador: true },
+  porBairrosDaCapital(["Zona Oeste", "Campo Grande", "Bangu", "Santa Cruz", "Realengo", "Barra da Tijuca", "Jacarepaguá", "Recreio"]),
+  porBairrosDaCapital(["Zona Norte", "Tijuca", "Madureira", "Penha", "Pavuna", "Ilha do Governador", "Méier", "Complexo da Maré"]),
+  porBairrosDaCapital(["Zona Sul", "Centro", "Copacabana", "Botafogo", "Lapa", "Rocinha", "Leblon", "Flamengo"]),
 ];
