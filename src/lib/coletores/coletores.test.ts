@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { classificarChuva, lerChuvas } from "./alertario";
 import { filtrarValidas, nomeProprio, textoDoXml } from "./comum";
-import { dataDoFogoCruzado, lerOcorrencias } from "./fogocruzado";
+import { coletarFogoCruzado, dataDoFogoCruzado, lerOcorrencias } from "./fogocruzado";
 import { bairroCitado, classificar, expiraNoticia, lerNoticias } from "./noticias";
 import { normalizar } from "../bairros";
 
@@ -57,8 +57,27 @@ describe("Fogo Cruzado", () => {
     victims: [{ situation: "Wounded", age: 30, race: "x" }],
   };
 
-  it("mapeia sem guardar dados de vítimas e só na cidade do Rio", () => {
-    const { linhas } = lerOcorrencias([base, { ...base, id: "fora", city: { name: "Niterói" } }], AGORA);
+  const niteroi = { ...base, id: "nit", latitude: "-22.905", longitude: "-43.108", neighborhood: { name: "ICARAI" }, city: { name: "Niterói" } };
+
+  it("aceita as cidades do estado, com o município certo e sem usar a lista de bairros da capital", () => {
+    const { linhas } = lerOcorrencias([base, niteroi], AGORA);
+    expect(linhas.map((l) => l.municipio)).toEqual(["Rio de Janeiro", "Niterói"]);
+    expect(linhas[1]).toMatchObject({ municipio_ibge: 3303302, bairro: "Icarai", titulo: "Disparos registrados em Icarai, Niterói" });
+    expect(linhas[0]).toMatchObject({ municipio_ibge: 3304557, titulo: "Disparos registrados em Maré" });
+  });
+
+  it("fora da capital, sem bairro na fonte, o bairro é o nome da cidade", () => {
+    const { linhas } = lerOcorrencias([{ ...niteroi, neighborhood: null }], AGORA);
+    expect(linhas[0]).toMatchObject({ bairro: "Niterói", titulo: "Disparos registrados em Niterói" });
+  });
+
+  it("descarta cidade desconhecida ou ausente", () => {
+    const { linhas } = lerOcorrencias([{ ...base, id: "x", city: { name: "Atlântida" } }, { ...base, id: "y", city: null }], AGORA);
+    expect(linhas).toHaveLength(0);
+  });
+
+  it("mapeia sem guardar dados de vítimas", () => {
+    const { linhas } = lerOcorrencias([base], AGORA);
     expect(linhas).toHaveLength(1);
     const l = linhas[0];
     // "MARE" casa com "Maré" da lista de bairros (com acento); sem casar, cairia em nomeProprio.
@@ -75,6 +94,29 @@ describe("Fogo Cruzado", () => {
   it("morte vira severidade 3", () => {
     const { linhas } = lerOcorrencias([{ ...base, policeAction: false, victims: [{ situation: "Dead" }] }], AGORA);
     expect(linhas[0].severidade).toBe(3);
+  });
+});
+
+describe("Fogo Cruzado: consulta", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("busca o estado inteiro, sem filtrar por cidade", async () => {
+    const urls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        urls.push(String(url));
+        const json = (corpo: unknown) => new Response(JSON.stringify(corpo), { status: 200 });
+        if (url.includes("/auth/login")) return json({ data: { accessToken: "token-de-teste-123" } });
+        if (url.includes("/states")) return json({ data: [{ id: "estado-rj", name: "Rio de Janeiro" }] });
+        return json({ data: [], pageMeta: { hasNextPage: false } });
+      }),
+    );
+    await coletarFogoCruzado(AGORA, { email: "a@b.c", senha: "x" });
+    const consulta = urls.find((u) => u.includes("/occurrences"));
+    expect(consulta).toContain("idState=estado-rj");
+    expect(consulta).not.toContain("idCities");
+    expect(urls.some((u) => u.includes("/cities"))).toBe(false);
   });
 });
 

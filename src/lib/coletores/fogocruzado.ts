@@ -1,4 +1,4 @@
-import { CAPITAL } from "../municipios";
+import { CAPITAL, municipioPorNome } from "../municipios";
 import { z } from "zod";
 import { resolverBairro } from "../bairros";
 import { expiraEm, filtrarValidas, nomeProprio, type Coleta } from "./comum";
@@ -57,31 +57,39 @@ export function severidadeDe(o: Ocorrencia): 1 | 2 | 3 {
   return 1;
 }
 
-/** Converte a lista da API em linhas de `events`. Só a cidade do Rio; o resto da região metropolitana fica de fora. */
+/** Converte a lista da API em linhas de `events`. Vale qualquer município do estado; cidade desconhecida ou ausente é descartada. */
 export function lerOcorrencias(brutas: readonly unknown[], agora: Date): Coleta {
   const candidatas: unknown[] = [];
   for (const b of brutas) {
     const r = esquemaOcorrencia.safeParse(b);
     if (!r.success) continue;
     const o = r.data;
-    if (o.city?.name !== "Rio de Janeiro") continue;
+    const municipio = municipioPorNome(o.city?.name ?? "");
+    if (!municipio) continue;
     const inicio = dataDoFogoCruzado(o.date);
     // A API às vezes manda coordenadas com tabulação em volta.
     const lat = Number(String(o.latitude).trim());
     const lng = Number(String(o.longitude).trim());
     if (!inicio) continue;
-    const nomeBruto = o.neighborhood?.name?.trim() || "Rio de Janeiro";
-    const bairro = resolverBairro(nomeBruto)?.nome ?? nomeProprio(nomeBruto);
+    const nomeBruto = o.neighborhood?.name?.trim();
+    // Só a capital tem lista de bairros. Nas outras cidades vale o nome da fonte e, sem ele, o nome da cidade.
+    const bairro =
+      municipio.ibge === CAPITAL.ibge
+        ? (resolverBairro(nomeBruto || "Rio de Janeiro")?.nome ?? nomeProprio(nomeBruto || "Rio de Janeiro"))
+        : nomeBruto
+          ? nomeProprio(nomeBruto)
+          : municipio.nome;
+    const lugar = bairro === municipio.nome || municipio.ibge === CAPITAL.ibge ? bairro : `${bairro}, ${municipio.nome}`;
     const motivo = o.contextInfo?.mainReason?.name?.trim();
     candidatas.push({
       tipo: "tiroteio",
-      titulo: `Disparos registrados em ${bairro}`.slice(0, 140),
+      titulo: `Disparos registrados em ${lugar}`.slice(0, 140),
       descricao: motivo && motivo !== "Não identificado" ? `Contexto informado pela fonte: ${motivo}.` : null,
       lat,
       lng,
       bairro,
-      municipio: CAPITAL.nome,
-      municipio_ibge: CAPITAL.ibge,
+      municipio: municipio.nome,
+      municipio_ibge: municipio.ibge,
       inicio,
       expira_em: expiraEm("tiroteio", inicio),
       fonte: FONTE,
@@ -117,23 +125,20 @@ async function entrar({ email, senha }: Credenciais): Promise<string> {
   return token;
 }
 
-/** Ids de estado e cidade são resolvidos pela API a cada coleta, nunca fixados no código (docs/FOGOCRUZADO.md). */
-async function idsDoRio(cabecalhos: HeadersInit): Promise<{ estado: string; cidade: string }> {
+/** O id do estado é resolvido pela API a cada coleta, nunca fixado no código (docs/FOGOCRUZADO.md). */
+async function idDoEstado(cabecalhos: HeadersInit): Promise<string> {
   const lista = z.object({ data: z.array(z.object({ id: z.string(), name: z.string() })) });
   const estados = lista.parse(await pedirJson(`${BASE}/states`, { headers: cabecalhos })).data;
   const estado = estados.find((e) => e.name.toLowerCase() === "rio de janeiro");
   if (!estado) throw new Error("Fogo Cruzado: estado do Rio de Janeiro não encontrado");
-  const cidades = lista.parse(await pedirJson(`${BASE}/cities?stateId=${estado.id}`, { headers: cabecalhos })).data;
-  const cidade = cidades.find((c) => c.name === "Rio de Janeiro");
-  if (!cidade) throw new Error("Fogo Cruzado: cidade do Rio de Janeiro não encontrada");
-  return { estado: estado.id, cidade: cidade.id };
+  return estado.id;
 }
 
 export async function coletarFogoCruzado(agora: Date, credenciais: Credenciais | null): Promise<Coleta> {
   if (!credenciais) throw new Error("Fogo Cruzado: FOGO_CRUZADO_EMAIL e FOGO_CRUZADO_PASSWORD não configurados");
   const token = await entrar(credenciais);
   const cabecalhos = { Authorization: `Bearer ${token}`, Accept: "application/json" };
-  const { estado, cidade } = await idsDoRio(cabecalhos);
+  const estado = await idDoEstado(cabecalhos);
 
   const dia = (d: Date) => d.toISOString().slice(0, 10);
   const inicio = dia(new Date(agora.getTime() - JANELA_DIAS * 86_400_000));
@@ -147,7 +152,6 @@ export async function coletarFogoCruzado(agora: Date, credenciais: Credenciais |
       page: String(pagina),
       take: "50",
       idState: estado,
-      idCities: cidade,
       initialdate: inicio,
       finaldate: fim,
     });
