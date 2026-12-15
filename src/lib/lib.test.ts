@@ -6,7 +6,7 @@ import { estaAtivo, eventosExemplo, horaDoRio, lerLinhaDoBanco } from "./eventos
 import { FILTROS_PADRAO, bairrosDaCidade, cidadeInicial, localDoEvento, filtrarEventos, lerFiltros, maisNovosPrimeiro, paraQuery, slugDoBairro } from "./filtros";
 import { CAPITAL, municipioPorNome } from "./municipios";
 import { dentroDoRetanguloDoEstado, distanciaAoSegmentoKm, distanciaKm } from "./geo";
-import { caminhoParaLinha, circuloPoligono, eventosParaPontos, nomeDoBalao, pontoNoCaminho, rumoEntre } from "./mapa-dados";
+import { caminhoParaLinha, circuloPoligono, eventosParaPontos, grupoAbreComoLista, nomeDoBalao, pontoNoCaminho, rumoEntre } from "./mapa-dados";
 import { MODOS } from "./modos";
 import { CHAVE_MUDO, GerenteDeSom, type AudioLike } from "./som";
 import { TIPOS } from "./tipos";
@@ -211,6 +211,27 @@ describe("dados do mapa", () => {
     const pontos = eventosParaPontos(lista);
     expect(pontos.features).toHaveLength(lista.length);
     expect(pontos.features[0].geometry.coordinates).toEqual([lista[0].lng, lista[0].lat]);
+  });
+
+  it("ocorrências no mesmo ponto (notícias no centro do bairro) ficam lado a lado, perto do ponto original", () => {
+    const [e] = eventosExemplo(AGORA);
+    const lista = [
+      { ...e, id: "a", lat: -22.978, lng: -43.233 },
+      { ...e, id: "b", lat: -22.978, lng: -43.233 },
+      { ...e, id: "c", lat: -22.978, lng: -43.233 },
+      { ...e, id: "sozinho", lat: -22.9, lng: -43.1 },
+    ];
+    const coords = eventosParaPontos(lista).features.map((f) => f.geometry.coordinates);
+    const [a, b, c, sozinho] = coords.map(([lng, lat]) => [lat, lng] as [number, number]);
+    expect(sozinho).toEqual([-22.9, -43.1]);
+    for (const [p, q] of [[a, b], [a, c], [b, c]]) expect(distanciaKm(p, q) * 1000).toBeGreaterThan(15);
+    for (const p of [a, b, c]) expect(distanciaKm(p, [-22.978, -43.233]) * 1000).toBeLessThan(40);
+  });
+
+  it("grupo que só se separa além do zoom de agrupamento abre como lista", () => {
+    expect(grupoAbreComoLista(15, 14)).toBe(true);
+    expect(grupoAbreComoLista(13, 14)).toBe(false);
+    expect(grupoAbreComoLista(14, 14)).toBe(false);
   });
 
   it("balão tracejado só para relato", () => {

@@ -1908,6 +1908,63 @@ textarea {
 }
 
 /* ---------- Mapa ---------- */
+/* Lista de um grupo de ocorrências no mesmo ponto (listaDoGrupo.ts), nos dois mapas. */
+.balao-grupo .maplibregl-popup-content {
+  padding: var(--esp-3, 12px);
+  border-radius: var(--raio-cartao);
+  background: var(--cor-superficie);
+  color: var(--cor-texto);
+  box-shadow: var(--sombra-flutuante);
+}
+.balao-grupo .maplibregl-popup-tip {
+  border-top-color: var(--cor-superficie);
+  border-bottom-color: var(--cor-superficie);
+}
+.balao-grupo .maplibregl-popup-close-button {
+  width: 32px;
+  height: 32px;
+  font-size: 20px;
+  color: var(--cor-texto-apoio);
+}
+.lista-grupo__titulo {
+  margin: 0 32px 8px 0;
+  font: var(--texto-selo);
+  color: var(--cor-texto-apoio);
+}
+.lista-grupo ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 260px;
+  overflow-y: auto;
+}
+.lista-grupo__item {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  min-height: 44px; /* alvo de toque */
+  padding: 8px 10px;
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-campo);
+  background: transparent;
+  color: var(--cor-texto);
+  font: var(--texto-apoio);
+  text-align: left;
+  cursor: pointer;
+}
+.lista-grupo__item:hover {
+  background: var(--cor-fundo);
+}
+.lista-grupo__item:focus-visible {
+  outline: 2px solid var(--cor-marca);
+  outline-offset: 2px;
+}
+.lista-grupo__tipo {
+  font: var(--texto-selo);
+  color: var(--cor-texto-apoio);
+}
 .mapa {
   position: absolute;
   inset: 0;

@@ -23,15 +23,46 @@ export function nomeDoBalao(evento: Pick<Evento, "tipo" | "confianca">): string 
   return `pin-${evento.tipo}-${evento.confianca === "relato" ? "r" : "f"}`;
 }
 
+/** Acima deste zoom o mapa não agrupa mais os balões (clusterMaxZoom dos dois mapas). */
+export const ZOOM_MAXIMO_AGRUPAR = 14;
+
+/** Raio do anel em que ocorrências no mesmo ponto são espalhadas: separa os balões no zoom de rua sem tirá-los do lugar. */
+const RAIO_ESPALHAR_M = 20;
+
+/**
+ * Pontos do mapa. Notícias não trazem endereço e caem todas no centro do bairro: com a mesma coordenada, o grupo nunca se
+ * separa e, ao abrir, os balões ficam um em cima do outro (o grupo dizia "2" e só um aparecia). Ocorrências repetidas no
+ * mesmo ponto vão para um anel de 20 m em volta dele. Só o desenho muda: o evento guarda a coordenada original.
+ */
 export function eventosParaPontos(eventos: readonly Evento[]): Colecao<Ponto, PropsPonto> {
+  const porPonto = new Map<string, number[]>();
+  eventos.forEach((e, i) => {
+    const chave = `${e.lat.toFixed(6)},${e.lng.toFixed(6)}`;
+    porPonto.set(chave, [...(porPonto.get(chave) ?? []), i]);
+  });
+  const coordenadas: Array<[number, number]> = eventos.map((e) => [e.lng, e.lat]);
+  for (const indices of porPonto.values()) {
+    if (indices.length < 2) continue;
+    const { lat, lng } = eventos[indices[0]];
+    const anel = circuloPoligono(lat, lng, RAIO_ESPALHAR_M, indices.length);
+    indices.forEach((indice, k) => (coordenadas[indice] = anel[k]));
+  }
   return {
     type: "FeatureCollection",
-    features: eventos.map((e) => ({
+    features: eventos.map((e, i) => ({
       type: "Feature",
-      geometry: { type: "Point", coordinates: [e.lng, e.lat] },
+      geometry: { type: "Point", coordinates: coordenadas[i] },
       properties: { id: e.id, tipo: e.tipo, cor: COR_CATEGORIA[e.categoria], icone: nomeDoBalao(e), severidade: e.severidade },
     })),
   };
+}
+
+/**
+ * O grupo só se separaria num zoom em que o mapa já não agrupa mais (balões praticamente no mesmo lugar): em vez de dar
+ * zoom e mostrar um balão por cima do outro, o clique abre a lista das ocorrências do grupo.
+ */
+export function grupoAbreComoLista(zoomQueSepara: number, zoomMaximoDoAgrupamento: number): boolean {
+  return zoomQueSepara > zoomMaximoDoAgrupamento;
 }
 
 const KM_POR_GRAU_LAT = 111;

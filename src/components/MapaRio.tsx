@@ -9,7 +9,8 @@ maplibregl.setWorkerUrl("/maplibre/maplibre-gl-worker.mjs");
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { ESTADO_BOUNDS, RIO_CENTRO, type LatLng } from "@/lib/geo";
 import { svgDoIcone } from "@/lib/icones-dados";
-import { caminhoParaLinha, eventosParaPontos, pontoNoCaminho, rumoEntre } from "@/lib/mapa-dados";
+import { ZOOM_MAXIMO_AGRUPAR, caminhoParaLinha, eventosParaPontos, grupoAbreComoLista, pontoNoCaminho, rumoEntre } from "@/lib/mapa-dados";
+import { abrirListaDoGrupo, idsUnicos } from "./listaDoGrupo";
 import type { Evento } from "@/lib/eventos";
 import type { ModoId } from "@/lib/modos";
 import type { Rota } from "@/lib/api";
@@ -142,7 +143,9 @@ export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, 
   const em3d = useRef(vista3d);
   const escolhendo = useRef(escolhendoLocal);
   const rumoDaRota = useRef(0);
+  const eventosAgora = useRef(eventos);
   useEffect(() => {
+    eventosAgora.current = eventos;
     aoSelecionar.current = onSelecionar;
     aoErro.current = onErro;
     em3d.current = vista3d;
@@ -221,7 +224,7 @@ export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, 
         m.addLayer({ id: "rota-borda", type: "line", source: "rota", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": c.fundo, "line-width": 10 } });
         m.addLayer({ id: "rota-linha", type: "line", source: "rota", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": c.marca, "line-width": 6 } });
 
-        m.addSource("ocorrencias", { type: "geojson", data: vazio, cluster: true, clusterRadius: 46, clusterMaxZoom: 14 });
+        m.addSource("ocorrencias", { type: "geojson", data: vazio, cluster: true, clusterRadius: 46, clusterMaxZoom: ZOOM_MAXIMO_AGRUPAR });
         m.addLayer({
           id: "grupos",
           type: "circle",
@@ -260,13 +263,21 @@ export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, 
           const id = f?.properties?.cluster_id;
           if (f && typeof id === "number" && f.geometry.type === "Point") {
             const fonte = m.getSource("ocorrencias") as GeoJSONSource;
+            const centro = f.geometry.coordinates as [number, number];
             const zoom = await fonte.getClusterExpansionZoom(id);
-            m.easeTo({ center: f.geometry.coordinates as [number, number], zoom: zoom + 0.3 });
+            if (grupoAbreComoLista(zoom, ZOOM_MAXIMO_AGRUPAR)) {
+              const ids = idsUnicos(await fonte.getClusterLeaves(id, 50, 0));
+              abrirListaDoGrupo(m, centro, eventosAgora.current.filter((x) => ids.includes(x.id)), (x) => aoSelecionar.current(x));
+            } else {
+              m.easeTo({ center: centro, zoom: zoom + 0.3 });
+            }
           }
         });
         m.on("click", "pontos", (e: MapMouseEvent & { features?: MapGeoJSONFeature[] }) => {
-          const id = e.features?.[0]?.properties?.id;
-          if (typeof id === "string") aoSelecionar.current(id);
+          // Balões encostados (mesmo ponto, zoom de bairro): o clique pega todos e abre a lista, para nenhum ficar escondido.
+          const ids = idsUnicos(e.features ?? []);
+          if (ids.length > 1) abrirListaDoGrupo(m, [e.lngLat.lng, e.lngLat.lat], eventosAgora.current.filter((x) => ids.includes(x.id)), (x) => aoSelecionar.current(x));
+          else if (ids.length === 1) aoSelecionar.current(ids[0]);
         });
         m.on("click", (e: MapMouseEvent) => {
           if (escolhendo.current) return;

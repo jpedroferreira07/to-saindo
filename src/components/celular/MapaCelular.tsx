@@ -8,7 +8,8 @@ import type { Rota } from "@/lib/api";
 import type { Evento } from "@/lib/eventos";
 import { ESTADO_BOUNDS, RIO_CENTRO, type LatLng } from "@/lib/geo";
 import { svgDoIcone } from "@/lib/icones-dados";
-import { caminhoParaLinha, eventosParaPontos } from "@/lib/mapa-dados";
+import { ZOOM_MAXIMO_AGRUPAR, caminhoParaLinha, eventosParaPontos, grupoAbreComoLista } from "@/lib/mapa-dados";
+import { abrirListaDoGrupo, idsUnicos } from "../listaDoGrupo";
 import { aplicarEstiloDoMapa } from "@/lib/mapa-estilo";
 import { LISTA_TIPOS, categoriaDo, type Categoria, type EventoTipo } from "@/lib/tipos";
 
@@ -101,7 +102,9 @@ export function MapaCelular({ eventos, selecionadoId, onSelecionar, voo, rota, u
   const aoErro = useRef(onErro);
   const aoCentrar = useRef(onCentro);
   const escolhendoAgora = useRef(escolhendo);
+  const eventosAgora = useRef(eventos);
   useEffect(() => {
+    eventosAgora.current = eventos;
     aoSelecionar.current = onSelecionar;
     aoErro.current = onErro;
     aoCentrar.current = onCentro;
@@ -164,7 +167,7 @@ export function MapaCelular({ eventos, selecionadoId, onSelecionar, voo, rota, u
         m.addSource("rota", { type: "geojson", data: vazio });
         m.addLayer({ id: "rota-borda", type: "line", source: "rota", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": FUNDO[tema], "line-width": 11 } });
         m.addLayer({ id: "rota-linha", type: "line", source: "rota", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": MARCA[tema], "line-width": 6 } });
-        m.addSource("ocorrencias", { type: "geojson", data: vazio, cluster: true, clusterRadius: 44, clusterMaxZoom: 14 });
+        m.addSource("ocorrencias", { type: "geojson", data: vazio, cluster: true, clusterRadius: 44, clusterMaxZoom: ZOOM_MAXIMO_AGRUPAR });
         m.addLayer({
           id: "grupos",
           type: "circle",
@@ -204,13 +207,22 @@ export function MapaCelular({ eventos, selecionadoId, onSelecionar, voo, rota, u
           const f = e.features?.[0];
           const id = f?.properties?.cluster_id;
           if (f && typeof id === "number" && f.geometry.type === "Point") {
-            const zoom = await (m.getSource("ocorrencias") as GeoJSONSource).getClusterExpansionZoom(id);
-            m.easeTo({ center: f.geometry.coordinates as [number, number], zoom: zoom + 0.3 });
+            const fonte = m.getSource("ocorrencias") as GeoJSONSource;
+            const centro = f.geometry.coordinates as [number, number];
+            const zoom = await fonte.getClusterExpansionZoom(id);
+            if (grupoAbreComoLista(zoom, ZOOM_MAXIMO_AGRUPAR)) {
+              const ids = idsUnicos(await fonte.getClusterLeaves(id, 50, 0));
+              abrirListaDoGrupo(m, centro, eventosAgora.current.filter((x) => ids.includes(x.id)), (x) => aoSelecionar.current(x));
+            } else {
+              m.easeTo({ center: centro, zoom: zoom + 0.3 });
+            }
           }
         });
         m.on("click", "pontos", (e: MapMouseEvent & { features?: MapGeoJSONFeature[] }) => {
-          const id = e.features?.[0]?.properties?.id;
-          if (typeof id === "string") aoSelecionar.current(id);
+          // Balões encostados (mesmo ponto, zoom de bairro): o toque pega todos e abre a lista, para nenhum ficar escondido.
+          const ids = idsUnicos(e.features ?? []);
+          if (ids.length > 1) abrirListaDoGrupo(m, [e.lngLat.lng, e.lngLat.lat], eventosAgora.current.filter((x) => ids.includes(x.id)), (x) => aoSelecionar.current(x));
+          else if (ids.length === 1) aoSelecionar.current(ids[0]);
         });
         m.on("click", (e: MapMouseEvent) => {
           if (escolhendoAgora.current) return;
@@ -237,11 +249,6 @@ export function MapaCelular({ eventos, selecionadoId, onSelecionar, voo, rota, u
     if (!pronto || !mapa.current) return;
     (mapa.current.getSource("ocorrencias") as GeoJSONSource | undefined)?.setData(eventosParaPontos(eventos) as never);
   }, [eventos, pronto]);
-
-  const eventosAgora = useRef(eventos);
-  useEffect(() => {
-    eventosAgora.current = eventos;
-  });
 
   useEffect(() => {
     const m = mapa.current;
