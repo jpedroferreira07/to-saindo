@@ -11,6 +11,7 @@ import { svgDoIcone } from "@/lib/icones-dados";
 import { ZOOM_MAXIMO_AGRUPAR, caminhoParaLinha, eventosParaPontos, grupoAbreComoLista } from "@/lib/mapa-dados";
 import { atualizarHexagonos, instalarHexagonos, mostrarHexagonos } from "../camadaHexagonos";
 import { abrirListaDoGrupo, idsUnicos } from "../listaDoGrupo";
+import { instalarVista3d, mostrarVista3d } from "../vista3d";
 import { aplicarEstiloDoMapa } from "@/lib/mapa-estilo";
 import { LISTA_TIPOS, categoriaDo, type Categoria, type EventoTipo } from "@/lib/tipos";
 
@@ -51,6 +52,8 @@ export interface GuiaNoMapa {
   seguindo: boolean;
 }
 const PITCH_GUIA = 58;
+const PITCH_3D = 55;
+const BEARING_3D = -17;
 const ZOOM_GUIA = 17.2;
 
 export type VistaDoMapa = "marcadores" | "hexagonos";
@@ -67,6 +70,8 @@ interface Props {
   onSoltarGuia?: () => void;
   /** Balões (padrão) ou contagem em hexágonos. */
   vista?: VistaDoMapa;
+  /** Relevo, prédios em 3D e pontos marcantes; libera inclinar e girar com os dedos. */
+  vista3d?: boolean;
   rota: Rota | null;
   usuario: LatLng | null;
   /** Alfinete fixo no centro para escolher o local do reporte. */
@@ -116,7 +121,7 @@ async function criarBalao(tipo: EventoTipo, relato: boolean, tema: 0 | 1): Promi
 }
 
 /** Mapa do app de celular: visto de cima, limitado ao Rio, com balões por tipo, grupos, rota e "você" em magenta. */
-export function MapaCelular({ eventos, selecionadoId, onSelecionar, voo, guia = null, onSoltarGuia, vista = "marcadores", rota, usuario, escolhendo, onCentro, onErro, ref }: Props) {
+export function MapaCelular({ eventos, selecionadoId, onSelecionar, voo, guia = null, onSoltarGuia, vista = "marcadores", vista3d = false, rota, usuario, escolhendo, onCentro, onErro, ref }: Props) {
   const caixa = useRef<HTMLDivElement>(null);
   const mapa = useRef<MapaGL | null>(null);
   const [pronto, setPronto] = useState(false);
@@ -126,8 +131,10 @@ export function MapaCelular({ eventos, selecionadoId, onSelecionar, voo, guia = 
   const escolhendoAgora = useRef(escolhendo);
   const eventosAgora = useRef(eventos);
   const aoSoltarGuia = useRef(onSoltarGuia);
+  const em3d = useRef(vista3d);
   useEffect(() => {
     aoSoltarGuia.current = onSoltarGuia;
+    em3d.current = vista3d;
     eventosAgora.current = eventos;
     aoSelecionar.current = onSelecionar;
     aoErro.current = onErro;
@@ -222,6 +229,14 @@ export function MapaCelular({ eventos, selecionadoId, onSelecionar, voo, guia = 
           // A ponta da gota fica 2 px acima da borda da imagem: o offset leva a ponta exatamente ao ponto da ocorrência.
           layout: { "icon-image": ["get", "icone"], "icon-anchor": "bottom", "icon-offset": [0, 2], "icon-allow-overlap": true },
         });
+        instalarVista3d(m, {
+          tema: tema === 1 ? "claro" : "escuro",
+          predios: tema === 1 ? ["#dfdcd5", "#d0ccc4", "#c2beb5"] : ["#222832", "#2f3744", "#3d4757"],
+          texto: TEXTO[tema],
+          fundo: FUNDO[tema],
+          antesDe: "grupos",
+        });
+        mostrarVista3d(m, em3d.current);
         instalarHexagonos(m, { tinta: TEXTO[tema], fundo: FUNDO[tema] }, () => eventosAgora.current);
         // Só gesto da pessoa conta (originalEvent): o movimento da própria câmera do guia não solta o guia.
         m.on("dragstart", (e: { originalEvent?: unknown }) => {
@@ -320,8 +335,36 @@ export function MapaCelular({ eventos, selecionadoId, onSelecionar, voo, guia = 
     aoCentrar.current?.([c.lat, c.lng]);
   }, [escolhendo, pronto]);
 
-  // Câmera do guia: centro na pessoa (um pouco abaixo do meio da tela, para ver mais da frente), rumo e inclinação.
   const guiaAtivo = guia !== null;
+  const guiaAtivoAgora = useRef(guiaAtivo);
+  useEffect(() => {
+    guiaAtivoAgora.current = guiaAtivo;
+  });
+
+  // Vista 3D: liga o relevo e libera os gestos de inclinar (dois dedos) e girar; ao desligar, volta para cima e trava de novo.
+  // O mapa de cima também vale ao escolher o local do reporte (o alfinete precisa ser preciso).
+  useEffect(() => {
+    const m = mapa.current;
+    if (!pronto || !m) return;
+    const ligado = vista3d && !escolhendo;
+    mostrarVista3d(m, vista3d);
+    if (vista3d) {
+      m.dragRotate.enable();
+      m.touchPitch.enable();
+      m.touchZoomRotate.enableRotation();
+    } else {
+      m.dragRotate.disable();
+      m.touchPitch.disable();
+      m.touchZoomRotate.disableRotation();
+    }
+    if (guiaAtivoAgora.current) return; // o guia manda na câmera
+    const pitch = ligado ? PITCH_3D : 0;
+    const bearing = ligado ? BEARING_3D : 0;
+    if (m.getPitch() !== pitch || m.getBearing() !== bearing) m.easeTo({ pitch, bearing, duration: 800 });
+  }, [vista3d, escolhendo, pronto]);
+
+  // Câmera do guia: centro na pessoa (um pouco abaixo do meio da tela, para ver mais da frente), rumo e inclinação.
+
   const guiaPosicao = guia?.posicao;
   const guiaRumo = guia?.rumo ?? null;
   const guiaSeguindo = guia?.seguindo ?? false;
@@ -329,8 +372,10 @@ export function MapaCelular({ eventos, selecionadoId, onSelecionar, voo, guia = 
     const m = mapa.current;
     if (!pronto || !m) return;
     if (!guiaAtivo) {
-      // Saiu do guia: volta para a vista de cima, com o norte para cima.
-      if (m.getPitch() > 0 || m.getBearing() !== 0) m.easeTo({ pitch: 0, bearing: 0, duration: 700 });
+      // Saiu do guia: volta à vista de antes (de cima, ou inclinada se o 3D está ligado).
+      const pitch = em3d.current ? PITCH_3D : 0;
+      const bearing = em3d.current ? BEARING_3D : 0;
+      if (m.getPitch() !== pitch || m.getBearing() !== bearing) m.easeTo({ pitch, bearing, duration: 700 });
       return;
     }
     if (!guiaSeguindo || !guiaPosicao) return;

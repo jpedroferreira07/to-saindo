@@ -49,6 +49,7 @@ export function AppCelular() {
   const [tipos, setTipos] = useState<EventoTipo[]>([]);
   /** Balões ou hexágonos; nos hexágonos, a pessoa pode olhar uma categoria só. */
   const [vista, setVista] = useState<VistaDoMapa>("marcadores");
+  const [vista3d, setVista3d] = useState(false);
   const [categoriaHex, setCategoriaHex] = useState<Categoria | null>(null);
   const [selecionadoId, setSelecionadoId] = useState<string | null>(null);
   const [detalheId, setDetalheId] = useState<string | null>(null);
@@ -277,6 +278,7 @@ export function AppCelular() {
             ref={mapa}
             eventos={noMapa}
             vista={vista}
+            vista3d={vista3d}
             selecionadoId={selecionadoId}
             onSelecionar={setSelecionadoId}
             voo={voo}
@@ -426,6 +428,7 @@ export function AppCelular() {
                     ))}
                   </ul>
                 )}
+                <div className="cel-vista__linha">
                 <div className="cel-vista" role="group" aria-label="Como mostrar as ocorrências no mapa">
                   <button type="button" aria-pressed={vista === "marcadores"} onClick={() => setVista("marcadores")}>
                     <Icone id="pin" /> Marcadores
@@ -436,6 +439,12 @@ export function AppCelular() {
                     </svg>
                     Hexágonos
                   </button>
+                </div>
+                  <div className="cel-vista">
+                    <button type="button" aria-pressed={vista3d} onClick={() => setVista3d(!vista3d)} aria-label="Vista 3D: relevo, prédios e pontos marcantes">
+                      <Icone id="predios" /> 3D
+                    </button>
+                  </div>
                 </div>
                 {vista === "hexagonos" && (
                   <div className="cel-vista__categorias" role="group" aria-label="Categoria nos hexágonos">

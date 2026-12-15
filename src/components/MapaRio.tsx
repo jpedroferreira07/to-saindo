@@ -6,6 +6,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 
 // O bundler reescreve o caminho do worker; aponta para a cópia estática em public/maplibre (versão 6.20.0).
 maplibregl.setWorkerUrl("/maplibre/maplibre-gl-worker.mjs");
+import { instalarVista3d, mostrarVista3d } from "./vista3d";
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { ESTADO_BOUNDS, RIO_CENTRO, type LatLng } from "@/lib/geo";
 import { svgDoIcone } from "@/lib/icones-dados";
@@ -202,23 +203,8 @@ export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, 
 
         const primeiroTexto = m.getStyle().layers.find((l: { type: string }) => l.type === "symbol")?.id;
 
-        // Prédios em 3D (camada `building` do OpenMapTiles).
-        m.addLayer(
-          {
-            id: "predios-3d",
-            type: "fill-extrusion",
-            source: "openmaptiles",
-            "source-layer": "building",
-            minzoom: 12,
-            paint: {
-              "fill-extrusion-color": ["interpolate", ["linear"], ["coalesce", ["get", "render_height"], 8], 0, c.predios[0], 60, c.predios[1], 200, c.predios[2]],
-              "fill-extrusion-height": ["coalesce", ["get", "render_height"], 8],
-              "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
-              "fill-extrusion-opacity": 0.88,
-            },
-          },
-          primeiroTexto,
-        );
+        // Prédios, relevo dos morros, céu e pontos marcantes: nascem desligados e o efeito de `vista3d` os liga.
+        instalarVista3d(m, { tema, predios: c.predios, texto: c.texto, fundo: c.fundo, antesDe: primeiroTexto });
 
         m.addSource("rota", { type: "geojson", data: vazio });
         m.addLayer({ id: "rota-borda", type: "line", source: "rota", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": c.fundo, "line-width": 10 } });
@@ -255,8 +241,7 @@ export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, 
           paint: { "circle-radius": 27, "circle-color": "rgba(0,0,0,0)", "circle-stroke-color": c.marca, "circle-stroke-width": 3, "circle-translate": [0, -36], "circle-translate-anchor": "viewport" },
         });
 
-        const camadas3d = em3d.current ? "visible" : "none";
-        m.setLayoutProperty("predios-3d", "visibility", camadas3d);
+        mostrarVista3d(m, em3d.current);
 
         m.on("click", "grupos", async (e: MapMouseEvent & { features?: MapGeoJSONFeature[] }) => {
           const f = e.features?.[0];
@@ -342,9 +327,8 @@ export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, 
   useEffect(() => {
     const m = mapa.current;
     if (!m || !pronto) return;
-    const v = vista3d ? "visible" : "none";
     try {
-      m.setLayoutProperty("predios-3d", "visibility", v);
+      mostrarVista3d(m, vista3d);
     } catch {
       // Estilo recarregando: a visibilidade correta é aplicada na criação das camadas (camadas3d, linha ~254).
     }

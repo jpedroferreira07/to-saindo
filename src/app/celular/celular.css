@@ -1812,3 +1812,11 @@
 .cel-guia__acoes > * {
   flex: 1;
 }
+
+/* Vista 3D: o botão fica ao lado de Marcadores/Hexágonos */
+.cel-vista__linha {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
