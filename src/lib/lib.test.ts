@@ -2,13 +2,14 @@ import { describe, expect, it, vi } from "vitest";
 import { normalizar, resolverBairro } from "./bairros";
 import { listarOcorrencias } from "./api";
 import { responder } from "./assistente";
-import { estaAtivo, eventosExemplo, horaDoRio, lerLinhaDoBanco } from "./eventos";
+import { estaAtivo, eventosExemplo, horaDoRio, lerLinhaDoBanco, type Evento } from "./eventos";
 import { FILTROS_PADRAO, bairrosDaCidade, cidadeInicial, localDoEvento, filtrarEventos, lerFiltros, maisNovosPrimeiro, paraQuery, slugDoBairro } from "./filtros";
 import { CAPITAL, municipioPorNome } from "./municipios";
 import { dentroDoRetanguloDoEstado, distanciaAoSegmentoKm, distanciaKm } from "./geo";
 import { caminhoParaLinha, circuloPoligono, eventosParaPontos, grupoAbreComoLista, nomeDoBalao, pontoNoCaminho, rumoEntre } from "./mapa-dados";
 import { deduzirTipo } from "./classificar";
 import { lembrarReporte, meusReportes, protocoloCurto } from "./meus-reportes";
+import { contarPorTipo, ladoDoHexagono, hexagonosDe } from "./hexagonos";
 import { MODOS } from "./modos";
 import { CHAVE_MUDO, GerenteDeSom, type AudioLike } from "./som";
 import { TIPOS } from "./tipos";
@@ -240,6 +241,41 @@ describe("protocolo do reporte", () => {
 
   it("armazenamento corrompido vira lista vazia", () => {
     expect(meusReportes({ getItem: () => "{não é json", setItem: () => undefined })).toEqual([]);
+  });
+});
+
+describe("hexágonos e resumo do mapa", () => {
+  const ev = (id: string, lat: number, lng: number, tipo: Evento["tipo"] = "transito"): Evento => ({ ...eventosExemplo(new Date("2026-12-15T12:00:00Z"))[0], id, lat, lng, tipo });
+
+  it("pontos a poucos metros caem no mesmo hexágono; longe, em outro", () => {
+    const c = hexagonosDe([ev("a", -22.95, -43.18), ev("b", -22.9501, -43.1801), ev("c", -22.80, -43.40)], 900);
+    expect(c.features).toHaveLength(2);
+    const contagens = c.features.map((f) => f.properties.n).sort();
+    expect(contagens).toEqual([1, 2]);
+    expect(Math.max(...c.features.map((f) => f.properties.peso))).toBe(1);
+  });
+
+  it("cada hexágono é um anel fechado de 6 lados que contém os seus pontos", () => {
+    const c = hexagonosDe([ev("a", -22.95, -43.18)], 900);
+    const anel = c.features[0].geometry.coordinates[0];
+    expect(anel).toHaveLength(7);
+    expect(anel[0]).toEqual(anel[6]);
+    const [cx, cy] = c.features[0].properties.centro;
+    expect(distanciaKm([cy, cx], [-22.95, -43.18])).toBeLessThan(0.9);
+  });
+
+  it("sem ocorrências, sem hexágonos", () => {
+    expect(hexagonosDe([], 900).features).toEqual([]);
+  });
+
+  it("o lado do hexágono encolhe conforme o zoom aproxima", () => {
+    expect(ladoDoHexagono(7)).toBeGreaterThan(ladoDoHexagono(11));
+    expect(ladoDoHexagono(11)).toBeGreaterThan(ladoDoHexagono(14));
+  });
+
+  it("resumo conta por tipo, do mais frequente ao menos", () => {
+    const r = contarPorTipo([ev("a", 0, 0, "chuva"), ev("b", 0, 0, "transito"), ev("c", 0, 0, "transito")]);
+    expect(r).toEqual([{ tipo: "transito", n: 2 }, { tipo: "chuva", n: 1 }]);
   });
 });
 

@@ -1712,3 +1712,68 @@
     border-right: 1px solid var(--cor-borda);
   }
 }
+
+/* Mapa: resumo por tipo, alternância Marcadores/Hexágonos e categoria dos hexágonos */
+.cel-resumo__tipos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: -6px 0 10px;
+  padding: 0;
+  list-style: none;
+  font: var(--texto-selo);
+  color: var(--cor-texto-apoio);
+}
+.cel-resumo__tipos li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.cel-resumo__tipos strong {
+  color: var(--cor-texto);
+}
+.cel-vista {
+  display: inline-flex;
+  padding: 3px;
+  gap: 3px;
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-pilula);
+  background: var(--cor-superficie);
+}
+.cel-vista button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--raio-pilula);
+  background: none;
+  color: var(--cor-texto-apoio);
+  font: var(--texto-selo);
+  cursor: pointer;
+}
+.cel-vista button svg {
+  width: 16px;
+  height: 16px;
+}
+.cel-vista button[aria-pressed="true"] {
+  background: var(--cor-texto);
+  color: var(--cor-fundo);
+}
+.cel-vista button:focus-visible,
+.cel-vista__categorias .cel-chip:focus-visible {
+  outline: 2px solid var(--cor-marca);
+  outline-offset: 2px;
+}
+.cel-vista__categorias {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.cel-vista__categorias .cel-chip {
+  min-height: 36px;
+  padding: 0 12px;
+}

@@ -9,6 +9,7 @@ import type { Evento } from "@/lib/eventos";
 import { ESTADO_BOUNDS, RIO_CENTRO, type LatLng } from "@/lib/geo";
 import { svgDoIcone } from "@/lib/icones-dados";
 import { ZOOM_MAXIMO_AGRUPAR, caminhoParaLinha, eventosParaPontos, grupoAbreComoLista } from "@/lib/mapa-dados";
+import { atualizarHexagonos, instalarHexagonos, mostrarHexagonos } from "../camadaHexagonos";
 import { abrirListaDoGrupo, idsUnicos } from "../listaDoGrupo";
 import { aplicarEstiloDoMapa } from "@/lib/mapa-estilo";
 import { LISTA_TIPOS, categoriaDo, type Categoria, type EventoTipo } from "@/lib/tipos";
@@ -38,13 +39,20 @@ export interface Voo {
   lng: number;
   zoom?: number;
   chave: number;
+  /** Troca de cidade ou bairro: o voo sobe um pouco antes de descer, para a pessoa ver de onde saiu e aonde chegou. */
+  cascata?: boolean;
 }
+
+export type VistaDoMapa = "marcadores" | "hexagonos";
+const CAMADAS_MARCADORES = ["grupos", "grupos-numero", "selecionado", "pontos"] as const;
 
 interface Props {
   eventos: readonly Evento[];
   selecionadoId: string | null;
   onSelecionar: (id: string | null) => void;
   voo: Voo | null;
+  /** Balões (padrão) ou contagem em hexágonos. */
+  vista?: VistaDoMapa;
   rota: Rota | null;
   usuario: LatLng | null;
   /** Alfinete fixo no centro para escolher o local do reporte. */
@@ -94,7 +102,7 @@ async function criarBalao(tipo: EventoTipo, relato: boolean, tema: 0 | 1): Promi
 }
 
 /** Mapa do app de celular: visto de cima, limitado ao Rio, com balões por tipo, grupos, rota e "você" em magenta. */
-export function MapaCelular({ eventos, selecionadoId, onSelecionar, voo, rota, usuario, escolhendo, onCentro, onErro, ref }: Props) {
+export function MapaCelular({ eventos, selecionadoId, onSelecionar, voo, vista = "marcadores", rota, usuario, escolhendo, onCentro, onErro, ref }: Props) {
   const caixa = useRef<HTMLDivElement>(null);
   const mapa = useRef<MapaGL | null>(null);
   const [pronto, setPronto] = useState(false);
@@ -198,6 +206,7 @@ export function MapaCelular({ eventos, selecionadoId, onSelecionar, voo, rota, u
           // A ponta da gota fica 2 px acima da borda da imagem: o offset leva a ponta exatamente ao ponto da ocorrência.
           layout: { "icon-image": ["get", "icone"], "icon-anchor": "bottom", "icon-offset": [0, 2], "icon-allow-overlap": true },
         });
+        instalarHexagonos(m, { tinta: TEXTO[tema], fundo: FUNDO[tema] }, () => eventosAgora.current);
         m.on("moveend", () => {
           if (!escolhendoAgora.current) return;
           const c = m.getCenter();
@@ -248,7 +257,13 @@ export function MapaCelular({ eventos, selecionadoId, onSelecionar, voo, rota, u
   useEffect(() => {
     if (!pronto || !mapa.current) return;
     (mapa.current.getSource("ocorrencias") as GeoJSONSource | undefined)?.setData(eventosParaPontos(eventos) as never);
-  }, [eventos, pronto]);
+    if (vista === "hexagonos") atualizarHexagonos(mapa.current, eventos);
+  }, [eventos, pronto, vista]);
+
+  useEffect(() => {
+    if (!pronto || !mapa.current) return;
+    mostrarHexagonos(mapa.current, vista === "hexagonos", CAMADAS_MARCADORES, eventosAgora.current);
+  }, [vista, pronto]);
 
   useEffect(() => {
     const m = mapa.current;
@@ -287,7 +302,11 @@ export function MapaCelular({ eventos, selecionadoId, onSelecionar, voo, rota, u
 
   useEffect(() => {
     if (!pronto || !mapa.current || !voo) return;
-    mapa.current.flyTo({ center: [voo.lng, voo.lat], zoom: voo.zoom ?? 15, speed: 1.6, curve: 1.2, maxDuration: 1600, essential: true });
+    mapa.current.flyTo(
+      voo.cascata
+        ? { center: [voo.lng, voo.lat], zoom: voo.zoom ?? 15, speed: 1.1, curve: 1.7, maxDuration: 2600, essential: true }
+        : { center: [voo.lng, voo.lat], zoom: voo.zoom ?? 15, speed: 1.6, curve: 1.2, maxDuration: 1600, essential: true },
+    );
   }, [voo, pronto]);
 
   useEffect(() => {

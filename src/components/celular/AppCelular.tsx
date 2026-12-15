@@ -9,7 +9,8 @@ import { bairroDoFiltro, cidadeDoFiltro, filtrarEventos, maisNovosPrimeiro, slug
 import { CAPITAL, type Municipio } from "@/lib/municipios";
 import { SeletorCidade } from "../SeletorCidade";
 import { dentroDoRetanguloDoEstado, type LatLng } from "@/lib/geo";
-import { LISTA_TIPOS, TIPOS, type EventoTipo } from "@/lib/tipos";
+import { contarPorTipo } from "@/lib/hexagonos";
+import { LISTA_TIPOS, ROTULO_CATEGORIA, TIPOS, categoriaDo, type Categoria, type EventoTipo } from "@/lib/tipos";
 import { descricaoDoLocal, useEnderecoDoPonto } from "@/lib/useEnderecoDoPonto";
 import { useAvisosPerto, type AvisoNaTela } from "@/lib/useAvisosPerto";
 import { useOcorrencias } from "@/lib/useOcorrencias";
@@ -22,7 +23,7 @@ import { ComoChegar } from "./ComoChegar";
 import { Detalhe } from "./Detalhe";
 import { Instalar } from "./Instalar";
 import { Logotipo } from "./Logotipo";
-import type { MapaCelularHandle, Voo } from "./MapaCelular";
+import type { MapaCelularHandle, VistaDoMapa, Voo } from "./MapaCelular";
 import { Reportar } from "./Reportar";
 
 // O mapa carrega depois do resto: o primeiro desenho não espera o MapLibre.
@@ -44,6 +45,9 @@ export function AppCelular() {
   const [cidade, setCidade] = useState<string | null>(null);
   const [bairro, setBairro] = useState<string | null>(null);
   const [tipos, setTipos] = useState<EventoTipo[]>([]);
+  /** Balões ou hexágonos; nos hexágonos, a pessoa pode olhar uma categoria só. */
+  const [vista, setVista] = useState<VistaDoMapa>("marcadores");
+  const [categoriaHex, setCategoriaHex] = useState<Categoria | null>(null);
   const [selecionadoId, setSelecionadoId] = useState<string | null>(null);
   const [detalheId, setDetalheId] = useState<string | null>(null);
   const [folha, setFolha] = useState<Folha>(null);
@@ -70,8 +74,16 @@ export function AppCelular() {
   const seqVoo = useRef(0);
   const lista = useRef<HTMLDivElement>(null);
 
-  const voar = useCallback((lat: number, lng: number, zoom?: number) => setVoo({ lat, lng, zoom, chave: ++seqVoo.current }), []);
+  const voar = useCallback(
+    (lat: number, lng: number, zoom?: number, cascata = false) => setVoo({ lat, lng, zoom, cascata, chave: ++seqVoo.current }),
+    [],
+  );
   const filtrados = useMemo(() => maisNovosPrimeiro(filtrarEventos(dados.eventos, { cidade, bairro, tipos })), [dados.eventos, cidade, bairro, tipos]);
+  const noMapa = useMemo(
+    () => (vista === "hexagonos" && categoriaHex ? filtrados.filter((e) => categoriaDo(e.tipo) === categoriaHex) : filtrados),
+    [filtrados, vista, categoriaHex],
+  );
+  const porTipo = useMemo(() => contarPorTipo(noMapa).slice(0, 3), [noMapa]);
   const cidadeAtual = cidadeDoFiltro(cidade);
   const bairroAtual = bairroDoFiltro(cidade, bairro, dados.eventos);
   const selecionado = dados.eventos.find((e) => e.id === selecionadoId) ?? null;
@@ -97,7 +109,7 @@ export function AppCelular() {
 
   /** Abre o mapa na cidade: enquadra o centro dela (a capital é maior, então aproxima menos). */
   function voarParaCidade(m: Municipio) {
-    voar(m.lat, m.lng, m.ibge === CAPITAL.ibge ? 10.8 : 12);
+    voar(m.lat, m.lng, m.ibge === CAPITAL.ibge ? 10.8 : 12, true);
   }
 
   /** Cidade e bairro mudam juntos (trocar de cidade zera o bairro) e o mapa vai para o que foi escolhido. */
@@ -106,7 +118,7 @@ export function AppCelular() {
     setBairro(slug);
     setSelecionadoId(null);
     const b = bairroDoFiltro(novaCidade, slug, dados.eventos);
-    if (b) voar(b.lat, b.lng, 13.6);
+    if (b) voar(b.lat, b.lng, 13.6, true);
     else voarParaCidade(cidadeDoFiltro(novaCidade));
   }
 
@@ -206,7 +218,7 @@ export function AppCelular() {
     setLocalReporte(null);
   }
 
-  const resumo = `${filtrados.length} ${filtrados.length === 1 ? "ocorrência ativa" : "ocorrências ativas"}${bairroAtual && bairroAtual.nome !== cidadeAtual.nome ? ` em ${bairroAtual.nome}, ${cidadeAtual.nome}` : ` em ${cidadeAtual.nome}`}`;
+  const resumo = `${noMapa.length} ${noMapa.length === 1 ? "ocorrência ativa" : "ocorrências ativas"}${bairroAtual && bairroAtual.nome !== cidadeAtual.nome ? ` em ${bairroAtual.nome}, ${cidadeAtual.nome}` : ` em ${cidadeAtual.nome}`}`;
   const semServidor = dados.origem === "exemplo" && !dados.carregando;
 
   const botaoReportar = (
@@ -242,7 +254,8 @@ export function AppCelular() {
         ) : (
           <MapaCelular
             ref={mapa}
-            eventos={filtrados}
+            eventos={noMapa}
+            vista={vista}
             selecionadoId={selecionadoId}
             onSelecionar={setSelecionadoId}
             voo={voo}
@@ -336,17 +349,54 @@ export function AppCelular() {
                 </button>
               </>
             ) : (
-              <p className="cel-resumo" role="status">
-                {dados.carregando && dados.eventos.length === 0 ? (
-                  "Carregando as ocorrências…"
-                ) : (
-                  <>
-                    <strong className="cel-numero">{filtrados.length}</strong>
-                    <span className="cel-resumo__texto">{resumo.replace(/^\d+ /, "")}</span>
-                    {semServidor && <span className="cel-selo cel-selo--exemplo">exemplo</span>}
-                  </>
+              <>
+                <p className="cel-resumo" role="status">
+                  {dados.carregando && dados.eventos.length === 0 ? (
+                    "Carregando as ocorrências…"
+                  ) : (
+                    <>
+                      <strong className="cel-numero">{noMapa.length}</strong>
+                      <span className="cel-resumo__texto">{resumo.replace(/^\d+ /, "")}</span>
+                      {semServidor && <span className="cel-selo cel-selo--exemplo">exemplo</span>}
+                    </>
+                  )}
+                </p>
+                {porTipo.length > 0 && (
+                  <ul className="cel-resumo__tipos" aria-label="Tipos mais frequentes">
+                    {porTipo.map(({ tipo, n }) => (
+                      <li key={tipo}>
+                        <span data-tipo={tipo} className="cel-chip__icone">
+                          <Icone id={tipo} />
+                        </span>
+                        <strong>{n}</strong> {TIPOS[tipo].rotulo}
+                      </li>
+                    ))}
+                  </ul>
                 )}
-              </p>
+                <div className="cel-vista" role="group" aria-label="Como mostrar as ocorrências no mapa">
+                  <button type="button" aria-pressed={vista === "marcadores"} onClick={() => setVista("marcadores")}>
+                    <Icone id="pin" /> Marcadores
+                  </button>
+                  <button type="button" aria-pressed={vista === "hexagonos"} onClick={() => setVista("hexagonos")}>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M12 2.5 20.2 7.25v9.5L12 21.5l-8.2-4.75v-9.5z" />
+                    </svg>
+                    Hexágonos
+                  </button>
+                </div>
+                {vista === "hexagonos" && (
+                  <div className="cel-vista__categorias" role="group" aria-label="Categoria nos hexágonos">
+                    <button type="button" className="cel-chip" aria-pressed={categoriaHex === null} onClick={() => setCategoriaHex(null)}>
+                      Todas
+                    </button>
+                    {(Object.keys(ROTULO_CATEGORIA) as Categoria[]).map((c) => (
+                      <button key={c} type="button" className="cel-chip" aria-pressed={categoriaHex === c} onClick={() => setCategoriaHex(categoriaHex === c ? null : c)}>
+                        {ROTULO_CATEGORIA[c]}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </>
             )}
           </div>
         )}
