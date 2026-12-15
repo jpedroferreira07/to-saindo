@@ -28,7 +28,19 @@ export interface RotaCalculada {
   caminho: string;
 }
 
-const PROIBIDAS = /bairro perigoso|[áa]rea de risco|[áa]rea perigosa|comunidade perigosa|evite a comunidade/i;
+/**
+ * Regra (2026-12-15): o app pode dizer que uma região é de risco, mas só com dado: o texto precisa trazer quantas ocorrências
+ * e de que tipo ("5 assaltos nas últimas 24 h"). Rótulo solto fica barrado. Rotular a comunidade ou as pessoas nunca vale.
+ */
+const ROTULO_DE_RISCO = /bairro perigoso|bairro de risco|[áa]rea de risco|[áa]rea perigosa|regi[aã]o perigosa|regi[aã]o de risco/i;
+const ROTULO_DE_PESSOAS = /comunidade perigosa|evite a comunidade|moradores (?:s[aã]o )?perigosos/i;
+const DADO_DE_OCORRENCIA = /\b\d+\s+(?:ocorr[eê]ncias?|tiroteios?|assaltos?|acidentes?|alagamentos?|registros?|casos?|reportes?|disparos?)/i;
+
+/** Verdadeiro quando o texto rotula risco sem dado que o sustente, ou rotula comunidade ou pessoas. */
+export function rotulaRiscoSemDado(texto: string): boolean {
+  if (ROTULO_DE_PESSOAS.test(texto)) return true;
+  return ROTULO_DE_RISCO.test(texto) && !DADO_DE_OCORRENCIA.test(texto);
+}
 
 /** Saída final do agente (ou da regra), validada com zod antes de ir ao banco (docs/PLANO-APP.md, 14.3). */
 export const RecomendacaoSchema = z.object({
@@ -42,7 +54,7 @@ export const RecomendacaoSchema = z.object({
     .trim()
     .min(10)
     .max(280)
-    .refine((t) => !PROIBIDAS.test(t), "Texto rotula local como perigoso"),
+    .refine((t) => !rotulaRiscoSemDado(t), "Texto rotula risco sem citar quantas ocorrências"),
   ocorrencias_consideradas: z.array(z.string().min(1)).max(20),
 });
 export type Recomendacao = z.infer<typeof RecomendacaoSchema>;

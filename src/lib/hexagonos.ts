@@ -5,7 +5,7 @@ import type { EventoTipo } from "./tipos";
 /**
  * Visão agregada do mapa: ocorrências contadas em hexágonos (como a grade H3, sem a biblioteca: ~400 KB a menos no celular).
  * A grade é calculada numa projeção plana local, centrada no estado do RJ: no tamanho do estado (~400 km) o erro de forma
- * é desprezível para um mapa de contagem. A cor é neutra e só diz "quantas", nunca "perigoso" (decisão de produto).
+ * é desprezível para um mapa de contagem. A cor (âmbar a vermelho) segue `peso`, a quantidade em relação ao hexágono mais cheio da tela (decisão de produto de 2026-12-15).
  */
 const LAT0 = -22.5;
 const LNG0 = -43.0;

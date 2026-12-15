@@ -910,9 +910,9 @@ export function Boasvindas({ cidade, bairro, onLocal, onEntrar, onBairroRapido, 
             <p>Todo o estado do Rio de Janeiro. Avisos marcados como “exemplo” são fictícios.</p>
           </div>
           <p>
-            <strong>Sem rótulo de perigo</strong>
+            <strong>Risco só com dado</strong>
             <br />
-            Falamos de eventos datados, que expiram. Nunca marcamos bairro ou comunidade como perigoso.
+            Falamos de eventos datados, que expiram. Só apontamos região de risco quando os números mostram, com fonte e período. Nunca rotulamos a comunidade.
           </p>
           <p>
             <strong>Em risco real</strong>

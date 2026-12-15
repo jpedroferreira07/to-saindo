@@ -447,6 +447,9 @@ export function AppCelular() {
                   </div>
                 </div>
                 {vista === "hexagonos" && (
+                  <p className="cel-apoio cel-vista__legenda">Cor: quantidade de ocorrências, em relação ao ponto mais cheio da tela. O número é o dado.</p>
+                )}
+                {vista === "hexagonos" && (
                   <div className="cel-vista__categorias" role="group" aria-label="Categoria nos hexágonos">
                     <button type="button" className="cel-chip" aria-pressed={categoriaHex === null} onClick={() => setCategoriaHex(null)}>
                       Todas

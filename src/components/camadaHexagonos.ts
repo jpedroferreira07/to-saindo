@@ -4,7 +4,8 @@ import { hexagonosDe, ladoDoHexagono } from "@/lib/hexagonos";
 
 /**
  * Camada "Hexágonos" dos dois mapas: a mesma lista de ocorrências que vira balões, contada em hexágonos.
- * Cor única e neutra (a do texto do tema), mais opaca onde há mais ocorrências: diz "quantas", nunca "perigoso".
+ * A cor vai de âmbar a vermelho conforme a quantidade de ocorrências em relação ao hexágono mais cheio da tela (2026-12-15:
+ * a vista agora indica nível de risco). O número dentro do hexágono é o dado que sustenta a cor.
  * Tocar num hexágono aproxima o mapa até ele (zoom em cascata: estado, cidade, bairro, rua).
  */
 const CAMADAS = ["hex-fundo", "hex-borda", "hex-numero"] as const;
@@ -24,9 +25,12 @@ export function instalarHexagonos(m: MapaGL, cores: CoresHexagono, pegarEventos:
     type: "fill",
     source: "hexagonos",
     layout: oculto,
-    paint: { "fill-color": cores.tinta, "fill-opacity": ["+", 0.1, ["*", 0.45, ["get", "peso"]]] },
+    paint: {
+      "fill-color": ["interpolate", ["linear"], ["get", "peso"], 0, "#f2c14e", 0.5, "#f08a24", 1, "#d63f3f"],
+      "fill-opacity": ["+", 0.28, ["*", 0.3, ["get", "peso"]]],
+    },
   });
-  m.addLayer({ id: "hex-borda", type: "line", source: "hexagonos", layout: oculto, paint: { "line-color": cores.tinta, "line-opacity": 0.55, "line-width": 1.2 } });
+  m.addLayer({ id: "hex-borda", type: "line", source: "hexagonos", layout: oculto, paint: { "line-color": cores.tinta, "line-opacity": 0.45, "line-width": 1.2 } });
   m.addLayer({
     id: "hex-numero",
     type: "symbol",

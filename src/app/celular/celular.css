@@ -1820,3 +1820,27 @@
   gap: 8px;
   flex-wrap: wrap;
 }
+
+/* Reportar: foto do reporte */
+.cel-foto {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+.cel-foto img {
+  width: 100%;
+  max-height: 200px;
+  object-fit: cover;
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-cartao);
+}
+.cel-foto__escolher {
+  cursor: pointer;
+}
+.cel-foto__escolher:focus-within {
+  outline: 2px solid var(--cor-marca);
+  outline-offset: 2px;
+}
+.cel-vista__legenda {
+  margin: 8px 0 0;
+}
