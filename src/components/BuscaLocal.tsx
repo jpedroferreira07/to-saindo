@@ -16,7 +16,7 @@ interface Props {
   valorExterno?: Lugar | null;
 }
 
-const ESPERA_MS = 350;
+const ESPERA_MS = 200;
 
 /**
  * Campo único de busca: bairro, endereço ou ponto conhecido. Primeiro a lista local de bairros,

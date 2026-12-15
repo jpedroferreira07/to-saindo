@@ -33,7 +33,7 @@ export function Busca({ rotulo, placeholder, valorInicial = "", onEscolher, atal
         setLista(achados.slice(0, 6));
         setBuscando(false);
       }
-    }, 300);
+    }, 200);
     return () => window.clearTimeout(timer);
   }, [texto, aberta]);
 

@@ -1,11 +1,13 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { dentroDoLimite, ipDe } from "@/lib/servidor/limite-taxa";
-import { buscarEndereco, enderecoDoPonto } from "@/lib/servidor/nominatim";
+import { buscarComFallback } from "@/lib/servidor/busca-lugares";
+import { enderecoDoPonto } from "@/lib/servidor/nominatim";
 
 /**
  * GET /api/geocodificar — endereços e lugares dentro do estado do Rio (docs/PLANO-APP.md, seção 9).
- *  ?q=texto        busca por texto (lista de lugares)
+ *  ?q=texto        busca por texto, enquanto a pessoa digita: Photon primeiro, lista de ruas do estado como plano B
+ *                  (o Nominatim público proíbe autocomplete e fica só na busca reversa)
  *  ?lat=&lng=      busca reversa: rua e bairro do ponto (objeto, ou null fora do estado)
  */
 const esquemaTexto = z.object({ q: z.string().trim().min(2).max(120) });
@@ -15,7 +17,7 @@ export async function GET(request: Request) {
   const params = Object.fromEntries(new URL(request.url).searchParams);
   const reverso = "lat" in params || "lng" in params;
 
-  if (!dentroDoLimite(`geo:${ipDe(request)}`, 30, 60_000)) {
+  if (!dentroDoLimite(`geo:${ipDe(request)}`, 90, 60_000)) {
     return NextResponse.json({ erro: "Muitas buscas seguidas. Tente de novo em instantes." }, { status: 429 });
   }
 
@@ -34,7 +36,7 @@ export async function GET(request: Request) {
   const entrada = esquemaTexto.safeParse(params);
   if (!entrada.success) return NextResponse.json({ erro: "Informe de 2 a 120 caracteres em q." }, { status: 400 });
   try {
-    const lugares = await buscarEndereco(entrada.data.q);
+    const lugares = await buscarComFallback(entrada.data.q);
     return NextResponse.json(lugares, { headers: { "Cache-Control": "private, max-age=300" } });
   } catch (erro) {
     console.error("[api/geocodificar]", erro);
