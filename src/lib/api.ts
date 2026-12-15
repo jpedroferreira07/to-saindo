@@ -374,3 +374,21 @@ export async function consultarReporte(protocolo: string): Promise<StatusDoRepor
     throw e;
   }
 }
+
+/**
+ * Envia a foto já desfocada (prepararFoto) do reporte. Devolve false se não subiu: o reporte já foi enviado de qualquer jeito,
+ * então a tela só avisa que ele seguiu sem foto.
+ */
+export async function enviarFoto(protocolo: string, foto: Blob, dispositivo: string): Promise<boolean> {
+  try {
+    const r = await fetch(`/api/reportes/${encodeURIComponent(protocolo)}/foto`, {
+      method: "POST",
+      headers: { "Content-Type": "image/jpeg", "X-Dispositivo": dispositivo },
+      body: foto,
+      signal: AbortSignal.timeout(30_000),
+    });
+    return r.status === 202;
+  } catch {
+    return false;
+  }
+}

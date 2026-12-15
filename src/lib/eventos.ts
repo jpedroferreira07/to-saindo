@@ -23,6 +23,8 @@ export interface Evento {
   url?: string;
   /** Imagem principal da notícia (só https), mostrada com o crédito da fonte. Vem do coletor de notícias. */
   imagem?: string;
+  /** A imagem é a foto de um reporte (rostos e placas desfocados), não de uma notícia. */
+  fotoDeReporte?: boolean;
   origem: Origem;
   confianca: Confianca;
   severidade: 1 | 2 | 3;
@@ -159,7 +161,9 @@ export function lerLinhaDoBanco(linha: unknown): Evento | null {
     expira_em: l.expira_em,
     fonte: l.fonte.slice(0, 80),
     url: typeof l.url === "string" && /^https?:\/\//.test(l.url) ? l.url : undefined,
-    imagem: typeof l.imagem === "string" && /^https:\/\//.test(l.imagem) ? l.imagem.slice(0, 500) : undefined,
+    // `foto_url`: foto de reporte já conferida (rostos e placas desfocados); `imagem`: a da notícia.
+    imagem: [l.foto_url, l.imagem].find((u): u is string => typeof u === "string" && /^https:\/\//.test(u))?.slice(0, 500),
+    fotoDeReporte: typeof l.foto_url === "string" && /^https:\/\//.test(l.foto_url) ? true : undefined,
     origem: ORIGENS.find((o) => o === l.origem) ?? "usuario",
     confianca: l.confianca,
     severidade: severidade as 1 | 2 | 3,

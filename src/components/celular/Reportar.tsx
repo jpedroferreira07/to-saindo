@@ -1,10 +1,11 @@
 "use client";
 
 import { localDoEvento } from "@/lib/filtros";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { deduzirTipo } from "@/lib/classificar";
 import { lembrarReporte, meusReportes, protocoloCurto } from "@/lib/meus-reportes";
-import { enviarReporte, LIMITE_TEXTO, validarReporte, type ResultadoReporte } from "@/lib/api";
+import { enviarFoto, enviarReporte, LIMITE_TEXTO, validarReporte, type ResultadoReporte } from "@/lib/api";
+import { ErroFoto, prepararFoto, type FotoPronta } from "@/lib/prepararFoto";
 import { esperaParaReportar, obterDispositivo, registrarEnvio } from "@/lib/dispositivo";
 import type { Evento } from "@/lib/eventos";
 import { dentroDoRetanguloDoEstado, type LatLng } from "@/lib/geo";
@@ -38,6 +39,36 @@ export function Reportar({ local, endereco, onFechar, onAjustarNoMapa, onUsarLoc
   /** Etapa de conferência: o tipo que vai ser enviado (escolhido ou deduzido do texto); null = o agente decide. */
   const [conferindo, setConferindo] = useState<{ tipo: EventoTipo | null; deduzido: boolean } | null>(null);
   const [vendoMeus, setVendoMeus] = useState(false);
+  /** Foto já desfocada no aparelho (nada saiu dele ainda). */
+  const [foto, setFoto] = useState<FotoPronta | null>(null);
+  const [fotoUrl, setFotoUrl] = useState<string | null>(null);
+  const [preparando, setPreparando] = useState(false);
+  const [erroFoto, setErroFoto] = useState("");
+  const [fotoEnviada, setFotoEnviada] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!foto) return;
+    const url = URL.createObjectURL(foto.blob);
+    const quadro = requestAnimationFrame(() => setFotoUrl(url));
+    return () => {
+      cancelAnimationFrame(quadro);
+      URL.revokeObjectURL(url);
+      setFotoUrl(null);
+    };
+  }, [foto]);
+
+  async function escolherFoto(arquivo: File | undefined) {
+    if (!arquivo) return;
+    setErroFoto("");
+    setPreparando(true);
+    try {
+      setFoto(await prepararFoto(arquivo));
+    } catch (e) {
+      setFoto(null);
+      setErroFoto(e instanceof ErroFoto ? e.message : "Não deu para preparar a foto. Tente outra.");
+    } finally {
+      setPreparando(false);
+    }
+  }
   const [copiado, setCopiado] = useState(false);
   const grade = useRef<HTMLDivElement>(null);
   const fora = local !== null && !dentroDoRetanguloDoEstado(local[0], local[1]);
@@ -108,6 +139,9 @@ export function Reportar({ local, endereco, onFechar, onAjustarNoMapa, onUsarLoc
       registrarEnvio();
       setConferindo(null);
       setResultado(r.dados);
+      if (foto && r.dados.protocolo && r.dados.decisao !== "recusar") {
+        void enviarFoto(r.dados.protocolo, foto.blob, obterDispositivo()).then(setFotoEnviada);
+      }
       if (r.dados.protocolo) {
         lembrarReporte({
           id: r.dados.protocolo,
@@ -161,6 +195,11 @@ export function Reportar({ local, endereco, onFechar, onAjustarNoMapa, onUsarLoc
               </p>
               <Selo confianca={evento.confianca} />
             </>
+          )}
+          {foto && resultado.decisao !== "recusar" && fotoEnviada !== null && (
+            <p className="cel-apoio" role="status">
+              {fotoEnviada ? "A foto foi enviada e só aparece depois de conferida, com rostos e placas desfocados." : "A foto não subiu agora; o reporte foi enviado sem ela."}
+            </p>
           )}
           {resultado.protocolo && (
             <div className="cel-protocolo">
@@ -305,6 +344,34 @@ export function Reportar({ local, endereco, onFechar, onAjustarNoMapa, onUsarLoc
         <p className="cel-contador" aria-live="polite">
           {texto.length}/{LIMITE_TEXTO}
         </p>
+      </div>
+      <div className="cel-grupo">
+        <p className="cel-rotulo">
+          Foto <span className="cel-apoio">opcional</span>
+        </p>
+        {foto && fotoUrl ? (
+          <div className="cel-foto">
+            {/* eslint-disable-next-line @next/next/no-img-element -- prévia local (blob:), não passa pelo otimizador */}
+            <img src={fotoUrl} alt="Prévia da foto do reporte, com rostos desfocados" />
+            <p className="cel-apoio" role="status">
+              {foto.rostos === 0 ? "Nenhum rosto encontrado." : `${foto.rostos} ${foto.rostos === 1 ? "rosto desfocado" : "rostos desfocados"}.`} A foto fica limpa de GPS e as placas
+              são desfocadas antes de aparecer.
+            </p>
+            <button type="button" className="cel-link" onClick={() => setFoto(null)}>
+              Remover foto
+            </button>
+          </div>
+        ) : (
+          <label className="cel-pilula cel-foto__escolher" aria-disabled={preparando}>
+            <Icone id="mais" /> {preparando ? "Preparando a foto…" : "Adicionar foto"}
+            <input type="file" accept="image/*" className="so-leitor" disabled={preparando} onChange={(e) => void escolherFoto(e.target.files?.[0])} />
+          </label>
+        )}
+        {erroFoto && (
+          <p className="cel-aviso" role="alert">
+            {erroFoto}
+          </p>
+        )}
       </div>
       {erro && (
         <p className="cel-aviso" role="alert">

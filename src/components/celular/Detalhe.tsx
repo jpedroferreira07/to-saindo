@@ -61,7 +61,7 @@ export function Detalhe({ evento, agora, onVoltar, onVerNoMapa, onConfirmado }: 
           <figure className="cel-imagem cel-imagem--grande">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={evento.imagem} alt="" referrerPolicy="no-referrer" />
-            <figcaption>Foto: {evento.fonte}</figcaption>
+            <figcaption>{evento.fotoDeReporte ? "Foto de quem reportou, com rostos e placas desfocados" : `Foto: ${evento.fonte}`}</figcaption>
           </figure>
         )}
         <div className="cel-linha-selos">

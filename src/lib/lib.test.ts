@@ -65,6 +65,12 @@ describe("eventos", () => {
     expect(lerLinhaDoBanco({ ...boa, municipio: "" })?.municipio).toBe("Rio de Janeiro");
     expect(lerLinhaDoBanco({ ...boa, imagem: "https://exemplo.com/foto.jpg" })?.imagem).toBe("https://exemplo.com/foto.jpg");
     expect(lerLinhaDoBanco({ ...boa, imagem: "http://exemplo.com/foto.jpg" })?.imagem).toBeUndefined(); // imagem só por https
+    // Foto de reporte conferida: vira a imagem da ocorrência e fica marcada; só https.
+    const comFoto = lerLinhaDoBanco({ ...boa, foto_url: "https://x.supabase.co/storage/v1/object/public/reportes-fotos/a.jpg" });
+    expect(comFoto?.imagem).toContain("reportes-fotos");
+    expect(comFoto?.fotoDeReporte).toBe(true);
+    expect(lerLinhaDoBanco({ ...boa, foto_url: "http://x.com/a.jpg" })?.imagem).toBeUndefined();
+    expect(lerLinhaDoBanco({ ...boa, imagem: "https://exemplo.com/n.jpg" })?.fotoDeReporte).toBeUndefined();
     expect(lerLinhaDoBanco({ ...boa, tipo: "invasao" })).toBeNull();
     expect(lerLinhaDoBanco({ ...boa, severidade: 9 })).toBeNull();
     expect(lerLinhaDoBanco({ ...boa, lat: "x" })).toBeNull();

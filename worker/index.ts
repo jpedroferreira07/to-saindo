@@ -9,6 +9,7 @@ import { clienteServico } from "../src/lib/servidor/supabase";
 import { iniciarAssistente } from "./assistente";
 import { enviarPush, montarAviso } from "./push";
 import { executarRodada, repositorioSupabase } from "./rodada";
+import { repositorioFotosSupabase, triarFotos } from "./fotos";
 import { repositorioTriagemSupabase, triarPendentes } from "./triagem";
 
 const INTERVALO_MS = 5 * 60_000;
@@ -29,6 +30,14 @@ async function rodar(forcar: boolean): Promise<void> {
     log(`triagem: ${t.publicados} publicado(s), ${t.recusados} recusado(s), ${t.erros} erro(s)`);
   } catch (erro) {
     log(`triagem falhou: ${erro instanceof Error ? erro.message : String(erro)}`);
+  }
+
+  // Fotos dos reportes: o agente confere, o worker pixeliza as placas e publica. Falha aqui também não derruba o resto.
+  try {
+    const f = await triarFotos({ repo: repositorioFotosSupabase(db), log });
+    if (f.aprovadas + f.recusadas + f.erros > 0) log(`fotos: ${f.aprovadas} aprovada(s), ${f.recusadas} recusada(s), ${f.erros} erro(s)`);
+  } catch (erro) {
+    log(`fotos falhou: ${erro instanceof Error ? erro.message : String(erro)}`);
   }
 }
 
