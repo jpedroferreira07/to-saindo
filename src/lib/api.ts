@@ -242,12 +242,15 @@ const esquemaReporte = z.object({
   decisao: z.enum(["publicar", "juntar", "recusar"]),
   evento: z.unknown().optional(),
   motivo: z.string().max(300).optional(),
+  protocolo: z.string().uuid().optional(),
 });
 
 export interface ResultadoReporte {
   decisao: "publicar" | "juntar" | "recusar";
   evento?: Evento;
   motivo?: string;
+  /** Id do registro no servidor: a pessoa acompanha o reporte por ele (só vem do servidor, nunca no modo de exemplo). */
+  protocolo?: string;
 }
 
 /** Erro de validação que a tela mostra como está (texto já escrito para a pessoa). */
@@ -270,7 +273,12 @@ export async function enviarReporte(r: NovoReporte, agora: Date = new Date()): P
     });
     const resp = esquemaReporte.parse(bruto);
     return {
-      dados: { decisao: resp.decisao, evento: resp.evento ? (lerLinhaDoBanco(resp.evento) ?? undefined) : undefined, motivo: resp.motivo },
+      dados: {
+        decisao: resp.decisao,
+        evento: resp.evento ? (lerLinhaDoBanco(resp.evento) ?? undefined) : undefined,
+        motivo: resp.motivo,
+        protocolo: resp.protocolo,
+      },
       origem: "servidor",
     };
   } catch (e) {
@@ -342,4 +350,27 @@ export function localMaisPerto(lat: number, lng: number): { municipio: Municipio
   }
   if (bairro && dBairro <= dOutro) return { municipio: CAPITAL, bairro: bairro.nome };
   return { municipio: outro, bairro: outro.nome };
+}
+
+const esquemaStatus = z.object({
+  status: z.enum(["pendente", "publicado", "juntado", "recusado"]),
+  motivo: z.string().max(300).nullable(),
+  evento: z.unknown().nullable(),
+});
+
+export interface StatusDoReporte {
+  status: "pendente" | "publicado" | "juntado" | "recusado";
+  motivo: string | null;
+  evento: Evento | null;
+}
+
+/** Status de um reporte enviado deste aparelho. Null quando o servidor não conhece o protocolo. */
+export async function consultarReporte(protocolo: string): Promise<StatusDoReporte | null> {
+  try {
+    const r = esquemaStatus.parse(await pedir(`/api/reportes/${encodeURIComponent(protocolo)}`));
+    return { status: r.status, motivo: r.motivo, evento: r.evento ? lerLinhaDoBanco(r.evento) : null };
+  } catch (e) {
+    if (e instanceof Error && e.message === "HTTP 404") return null;
+    throw e;
+  }
 }

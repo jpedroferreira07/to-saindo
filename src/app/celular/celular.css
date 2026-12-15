@@ -1280,6 +1280,66 @@
   background: var(--cor-superficie-2);
   color: var(--cor-texto);
 }
+/* Reportar: conferir antes de enviar, protocolo e "Meus reportes" */
+.cel-conferir {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  margin-bottom: 14px;
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-cartao);
+  background: var(--cor-superficie);
+}
+.cel-conferir__tipo {
+  margin: 0 0 4px;
+  font: var(--texto-titulo-cartao);
+  color: var(--cor-texto);
+}
+.cel-protocolo {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px dashed var(--cor-borda);
+  border-radius: var(--raio-cartao);
+}
+.cel-protocolo__codigo {
+  margin: 0;
+  font: var(--texto-numero);
+  letter-spacing: 0.04em;
+  color: var(--cor-texto);
+}
+.cel-protocolo .cel-link {
+  justify-self: start;
+}
+.cel-meus-reportes {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cel-meu-reporte {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-cartao);
+  background: var(--cor-superficie);
+}
+.cel-meu-reporte p {
+  margin: 0 0 2px;
+}
+.cel-meu-reporte__titulo {
+  font: var(--texto-titulo-cartao);
+  color: var(--cor-texto);
+}
+.cel-meu-reporte__status {
+  font: var(--texto-selo);
+  color: var(--cor-texto);
+}
 .cel-acoes {
   display: flex;
   gap: 10px;

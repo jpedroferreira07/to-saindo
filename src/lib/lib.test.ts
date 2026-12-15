@@ -7,6 +7,8 @@ import { FILTROS_PADRAO, bairrosDaCidade, cidadeInicial, localDoEvento, filtrarE
 import { CAPITAL, municipioPorNome } from "./municipios";
 import { dentroDoRetanguloDoEstado, distanciaAoSegmentoKm, distanciaKm } from "./geo";
 import { caminhoParaLinha, circuloPoligono, eventosParaPontos, grupoAbreComoLista, nomeDoBalao, pontoNoCaminho, rumoEntre } from "./mapa-dados";
+import { deduzirTipo } from "./classificar";
+import { lembrarReporte, meusReportes, protocoloCurto } from "./meus-reportes";
 import { MODOS } from "./modos";
 import { CHAVE_MUDO, GerenteDeSom, type AudioLike } from "./som";
 import { TIPOS } from "./tipos";
@@ -202,6 +204,42 @@ describe("ocorrências no caminho", () => {
   it("expirada nunca entra", () => {
     const depois = new Date(Date.parse(base.expira_em) + 1);
     expect(ocorrenciasNoCaminho(caminho, [ev("x", -22.9, 3)], depois)).toEqual([]);
+  });
+});
+
+describe("tipo deduzido do texto do reporte", () => {
+  it("reconhece o jeito de falar de quem está na rua", () => {
+    expect(deduzirTipo("Tem um buraco enorme na pista da direita")).toBe("buraco");
+    expect(deduzirTipo("caiu uma árvore em cima do carro")).toBe("arvore_caida");
+    expect(deduzirTipo("poste apagado a rua toda escura")).toBe("luz_queimada");
+    expect(deduzirTipo("chuva muito forte agora")).toBe("chuva");
+    expect(deduzirTipo("Rua alagada, água na altura do joelho")).toBe("alagamento");
+    expect(deduzirTipo("acidente entre dois carros")).toBe("acidente");
+  });
+
+  it("sem pista no texto devolve null (a pessoa escolhe)", () => {
+    expect(deduzirTipo("aconteceu alguma coisa aqui")).toBeNull();
+  });
+});
+
+describe("protocolo do reporte", () => {
+  it("é curto, legível e vem do id", () => {
+    expect(protocoloCurto("1a2b3c4d-0000-4000-8000-000000000000")).toBe("TS-1A2B3C4D");
+  });
+
+  it("guarda os últimos reportes do aparelho, mais novo primeiro, sem repetir e com limite", () => {
+    const guardado = new Map<string, string>();
+    const armazem = { getItem: (k: string) => guardado.get(k) ?? null, setItem: (k: string, v: string) => void guardado.set(k, v) };
+    for (let i = 0; i < 25; i++) lembrarReporte({ id: `id-${i}`, criadoEm: `2026-12-15T10:${String(i).padStart(2, "0")}:00Z`, tipo: "buraco", titulo: "Buraco" }, armazem);
+    lembrarReporte({ id: "id-24", criadoEm: "2026-12-15T11:00:00Z", tipo: "buraco", titulo: "Buraco" }, armazem);
+    const lista = meusReportes(armazem);
+    expect(lista).toHaveLength(20);
+    expect(lista[0].id).toBe("id-24");
+    expect(new Set(lista.map((r) => r.id)).size).toBe(20);
+  });
+
+  it("armazenamento corrompido vira lista vazia", () => {
+    expect(meusReportes({ getItem: () => "{não é json", setItem: () => undefined })).toEqual([]);
   });
 });
 

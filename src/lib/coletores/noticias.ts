@@ -1,6 +1,9 @@
 import { CAPITAL, MUNICIPIOS, type Municipio } from "../municipios";
 import { BAIRROS, normalizar, type Bairro } from "../bairros";
+import { classificar } from "../classificar";
 import type { EventoTipo } from "../tipos";
+
+export { classificar };
 import { baixarTexto, expiraEm, filtrarValidas, textoDoXml, type Coleta } from "./comum";
 import { FONTES_NOTICIAS, FONTE_CAPITAL, type FonteNoticia } from "./fontes-noticias";
 
@@ -23,25 +26,6 @@ export function expiraNoticia(tipo: EventoTipo, publicadoEm: string): string {
   const janela = Date.parse(publicadoEm) + MAX_IDADE_H * 3_600_000;
   return new Date(Math.max(doTipo, janela)).toISOString();
 }
-
-/**
- * Regras na ordem de prioridade: a primeira que casa define o tipo.
- * Os textos são comparados já normalizados (minúsculas e sem acento).
- */
-const REGRAS: readonly { tipo: EventoTipo; padrao: RegExp; severidade: 1 | 2 | 3 }[] = [
-  { tipo: "tiroteio", padrao: /\b(tiroteio|baleado|baleada|disparos|troca de tiros)\b/, severidade: 2 },
-  { tipo: "assalto", padrao: /\b(assalto|assaltad[oa]s?|arrastao|roubo)\b/, severidade: 2 },
-  { tipo: "alagamento", padrao: /\b(alagamento|alagad[oa]s?|enchente|bolsao d agua|transbord)/, severidade: 2 },
-  { tipo: "arvore_caida", padrao: /\b(queda de arvore|arvore (cai|caiu|caida|tomba)|arvores cairam)/, severidade: 1 },
-  { tipo: "acidente", padrao: /\b(acidente|colisao|batida|capot|atropel|engavetamento)/, severidade: 2 },
-  { tipo: "transporte", padrao: /\b(metro|brt|supervia|trem|trens|vlt|barcas?)\b.*\b(suspens|interromp|paralis|atras|falha|fechad)/, severidade: 2 },
-  { tipo: "transito", padrao: /\b(interdi|engarrafamento|congestionamento|transito lento|transito intenso|desvio)/, severidade: 1 },
-  { tipo: "luz_queimada", padrao: /\b(sem luz|falta de luz|apagao|sem energia)\b/, severidade: 1 },
-  { tipo: "outro", padrao: /\b(deslizamento|desabamento|queda de barreira)/, severidade: 2 },
-];
-
-/** Notícias que contêm estes termos são descartadas mesmo casando uma regra (falsos positivos comuns). */
-const DESCARTAR = /\b(natal|natalina|reveillon|aniversario|condenad|julgamento|anos depois|relembr)/;
 
 /** Outros estados que a busca costuma trazer. Cidade do RJ nunca entra aqui: ela é um município válido. */
 const FORA_DE_ESTADO = /\b(sp|sao paulo|minas gerais|minas|mg|bahia|manaus|recife|bh|df|brasilia|ms|goias|mato grosso|santa catarina|parana|ceara|pernambuco|espirito santo|sao goncalo do amarante)\b/;
@@ -116,12 +100,6 @@ export function municipioCitado(textoNormalizado: string, fonte: FonteNoticia): 
   return melhor?.local ?? null;
 }
 
-export function classificar(texto: string): { tipo: EventoTipo; severidade: 1 | 2 | 3 } | null {
-  const t = normalizar(texto);
-  if (DESCARTAR.test(t)) return null;
-  const regra = REGRAS.find((r) => r.padrao.test(t));
-  return regra ? { tipo: regra.tipo, severidade: regra.severidade } : null;
-}
 
 interface ItemRss {
   titulo: string;

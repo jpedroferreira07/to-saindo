@@ -1,7 +1,9 @@
 "use client";
 
 import { localDoEvento } from "@/lib/filtros";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { deduzirTipo } from "@/lib/classificar";
+import { lembrarReporte, meusReportes, protocoloCurto } from "@/lib/meus-reportes";
 import { enviarReporte, LIMITE_TEXTO, validarReporte, type ResultadoReporte } from "@/lib/api";
 import { esperaParaReportar, obterDispositivo, registrarEnvio } from "@/lib/dispositivo";
 import type { Evento } from "@/lib/eventos";
@@ -10,6 +12,7 @@ import { LISTA_TIPOS, TIPOS, type EventoTipo } from "@/lib/tipos";
 import { descricaoDoLocal, type EstadoEndereco } from "@/lib/useEnderecoDoPonto";
 import { Icone } from "../icones";
 import { IconeDoTipo, Selo } from "./Cartao";
+import { MeusReportes } from "./MeusReportes";
 
 interface Props {
   local: LatLng | null;
@@ -22,17 +25,62 @@ interface Props {
   onVerNoMapa: (e: Evento) => void;
 }
 
-/** Reportar: tipo (opcional), local, descrição curta e a resposta da triagem da IA (publicado, juntado ou recusado). */
+/**
+ * Reportar: tipo (opcional), local e descrição curta. Antes de enviar, a pessoa confere o que o app entendeu (tipo e local)
+ * e corrige se precisar; depois vê a resposta (publicado, juntado ou recusado) com o protocolo para acompanhar.
+ */
 export function Reportar({ local, endereco, onFechar, onAjustarNoMapa, onUsarLocalizacao, onPublicado, onVerNoMapa }: Props) {
   const [tipo, setTipo] = useState<EventoTipo | null>(null);
   const [texto, setTexto] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState("");
   const [resultado, setResultado] = useState<ResultadoReporte | null>(null);
+  /** Etapa de conferência: o tipo que vai ser enviado (escolhido ou deduzido do texto); null = o agente decide. */
+  const [conferindo, setConferindo] = useState<{ tipo: EventoTipo | null; deduzido: boolean } | null>(null);
+  const [vendoMeus, setVendoMeus] = useState(false);
+  const [copiado, setCopiado] = useState(false);
+  const grade = useRef<HTMLDivElement>(null);
   const fora = local !== null && !dentroDoRetanguloDoEstado(local[0], local[1]);
+  const temMeus = meusReportes().length > 0;
+
+  /** Primeiro clique em "Enviar": valida e mostra o que o app entendeu, para a pessoa conferir. */
+  function conferir() {
+    setErro("");
+    if (!local) {
+      setErro("Escolha o local no mapa ou use a sua localização.");
+      return;
+    }
+    const invalido = validarReporte({ texto, lat: local[0], lng: local[1] });
+    if (invalido) {
+      setErro(invalido);
+      return;
+    }
+    const deduzido = tipo ? null : deduzirTipo(texto);
+    setConferindo({ tipo: tipo ?? deduzido, deduzido: !tipo && deduzido !== null });
+  }
+
+  /** "Corrigir": volta ao formulário com o tipo entendido já marcado e o foco na grade de tipos. */
+  function corrigir() {
+    if (conferindo?.tipo) setTipo(conferindo.tipo);
+    setConferindo(null);
+    requestAnimationFrame(() => {
+      const g = grade.current;
+      (g?.querySelector<HTMLButtonElement>('[aria-checked="true"]') ?? g?.querySelector<HTMLButtonElement>("button"))?.focus();
+    });
+  }
+
+  async function copiar(protocolo: string) {
+    try {
+      await navigator.clipboard.writeText(protocolo);
+      setCopiado(true);
+    } catch {
+      setCopiado(false); // sem permissão de área de transferência: o protocolo continua visível na tela
+    }
+  }
 
   async function enviar() {
     setErro("");
+    const tipoEnviado = conferindo?.tipo ?? tipo;
     if (!local) {
       setErro("Escolha o local no mapa ou use a sua localização.");
       return;
@@ -51,20 +99,41 @@ export function Reportar({ local, endereco, onFechar, onAjustarNoMapa, onUsarLoc
     try {
       const r = await enviarReporte({
         texto,
-        tipo: tipo ?? undefined,
+        tipo: tipoEnviado ?? undefined,
         lat: local[0],
         lng: local[1],
         dispositivo: obterDispositivo(),
         endereco: endereco.endereco ?? undefined,
       });
       registrarEnvio();
+      setConferindo(null);
       setResultado(r.dados);
+      if (r.dados.protocolo) {
+        lembrarReporte({
+          id: r.dados.protocolo,
+          criadoEm: new Date().toISOString(),
+          tipo: r.dados.evento?.tipo ?? tipoEnviado ?? "outro",
+          titulo: r.dados.evento?.titulo ?? TIPOS[tipoEnviado ?? "outro"].rotulo,
+        });
+      }
       if (r.dados.evento && r.dados.decisao !== "recusar") onPublicado(r.dados.evento, r.origem);
     } catch (e) {
       setErro(e instanceof Error ? e.message : "Não deu para enviar agora. Tente de novo.");
     } finally {
       setEnviando(false);
     }
+  }
+
+  if (vendoMeus) {
+    return (
+      <MeusReportes
+        onVoltar={() => setVendoMeus(false)}
+        onVerNoMapa={(e) => {
+          setVendoMeus(false);
+          onVerNoMapa(e);
+        }}
+      />
+    );
   }
 
   if (resultado) {
@@ -93,6 +162,16 @@ export function Reportar({ local, endereco, onFechar, onAjustarNoMapa, onUsarLoc
               <Selo confianca={evento.confianca} />
             </>
           )}
+          {resultado.protocolo && (
+            <div className="cel-protocolo">
+              <p className="cel-apoio">Protocolo para acompanhar</p>
+              <p className="cel-protocolo__codigo">{protocoloCurto(resultado.protocolo)}</p>
+              <button type="button" className="cel-link" onClick={() => copiar(protocoloCurto(resultado.protocolo!))}>
+                {copiado ? "Copiado" : "Copiar protocolo"}
+              </button>
+              <p className="cel-apoio">O andamento fica em “Meus reportes”, neste aparelho.</p>
+            </div>
+          )}
         </div>
         <div className="cel-acoes cel-acoes--folha">
           {resultado.decisao === "recusar" ? (
@@ -106,8 +185,60 @@ export function Reportar({ local, endereco, onFechar, onAjustarNoMapa, onUsarLoc
               </button>
             )
           )}
+          {resultado.protocolo && (
+            <button type="button" className="cel-botao cel-botao--secundario" onClick={() => setVendoMeus(true)}>
+              Meus reportes
+            </button>
+          )}
           <button type="button" className="cel-botao cel-botao--secundario" onClick={onFechar}>
             Fechar
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (conferindo) {
+    const rotulo = conferindo.tipo ? TIPOS[conferindo.tipo].rotulo : "Tipo não identificado";
+    return (
+      <div className="cel-folha" role="dialog" aria-modal="true" aria-labelledby="conferir-titulo">
+        <div className="cel-folha__alca" aria-hidden="true" />
+        <div className="cel-folha__cabecalho">
+          <h2 id="conferir-titulo" className="cel-titulo">
+            Confere antes de enviar
+          </h2>
+          <button type="button" className="cel-botao-icone" onClick={onFechar} aria-label="Fechar">
+            <Icone id="fechar" />
+          </button>
+        </div>
+        <div className="cel-conferir">
+          <IconeDoTipo tipo={conferindo.tipo ?? "outro"} />
+          <div>
+            <p className="cel-conferir__tipo">{rotulo}</p>
+            <p className="cel-apoio">
+              {conferindo.tipo === null
+                ? "Não deu para saber pelo texto. Escolha o tipo ou envie assim, que o agente de triagem decide."
+                : conferindo.deduzido
+                  ? "Entendemos pelo que você escreveu."
+                  : "O tipo que você escolheu."}
+            </p>
+            <p className="cel-apoio">{local ? descricaoDoLocal(endereco, fora) : ""}</p>
+          </div>
+        </div>
+        <p className="cel-rotulo" id="conferir-pergunta">
+          A identificação está certa?
+        </p>
+        {erro && (
+          <p className="cel-aviso" role="alert">
+            {erro}
+          </p>
+        )}
+        <div className="cel-acoes cel-acoes--folha" role="group" aria-labelledby="conferir-pergunta">
+          <button type="button" className="cel-botao" onClick={enviar} disabled={enviando}>
+            {enviando ? "Enviando…" : "Está certo, enviar"}
+          </button>
+          <button type="button" className="cel-botao cel-botao--secundario" onClick={corrigir} disabled={enviando}>
+            Corrigir
           </button>
         </div>
       </div>
@@ -129,7 +260,7 @@ export function Reportar({ local, endereco, onFechar, onAjustarNoMapa, onUsarLoc
         <legend>
           O que você viu? <span className="cel-apoio">opcional, a gente deduz pelo texto</span>
         </legend>
-        <div className="cel-grade-tipos" role="radiogroup">
+        <div className="cel-grade-tipos" role="radiogroup" ref={grade}>
           {LISTA_TIPOS.map((t) => (
             <button key={t} type="button" role="radio" aria-checked={tipo === t} className="cel-tipo-opcao" onClick={() => setTipo(tipo === t ? null : t)}>
               <IconeDoTipo tipo={t} tamanho="pequeno" />
@@ -180,9 +311,14 @@ export function Reportar({ local, endereco, onFechar, onAjustarNoMapa, onUsarLoc
           {erro}
         </p>
       )}
-      <button type="button" className="cel-botao cel-botao--largo" onClick={enviar} disabled={enviando || fora}>
-        {enviando ? "Enviando…" : "Enviar reporte"}
+      <button type="button" className="cel-botao cel-botao--largo" onClick={conferir} disabled={enviando || fora}>
+        Continuar
       </button>
+      {temMeus && (
+        <button type="button" className="cel-link cel-link--direita" onClick={() => setVendoMeus(true)}>
+          Meus reportes
+        </button>
+      )}
     </div>
   );
 }

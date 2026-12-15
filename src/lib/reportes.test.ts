@@ -8,6 +8,7 @@ import {
   MAX_POR_JANELA,
   montarEvento,
   processarReporte,
+  consultarReporte,
   type EntradaReporte,
   type LinhaEvento,
   type NovoEvento,
@@ -53,6 +54,15 @@ function bancoFalso(inicial: LinhaEvento[] = []) {
     },
     async registrar(r) {
       registros.push(r);
+      return `rep-${registros.length}`;
+    },
+    async buscarReporte(id) {
+      const i = Number(id.replace("rep-", "")) - 1;
+      const r = registros[i];
+      return r ? { status: r.status, motivo: r.motivo, event_id: r.event_id } : null;
+    },
+    async eventoPorId(id) {
+      return eventos.find((e) => e.id === id) ?? null;
     },
   };
   return { repo, eventos, registros };
@@ -112,6 +122,36 @@ describe("processarReporte", () => {
     expect(depois.corpo.evento?.confirmacoes).toBe(2);
     expect(depois.corpo.evento?.confianca).toBe("confirmado");
     expect(eventos).toHaveLength(1);
+  });
+
+  it("devolve o protocolo (id do registro) ao publicar e ao juntar", async () => {
+    const { repo } = bancoFalso();
+    const a = await processarReporte(repo, entrada(), { ip: "1.1.1.1", endereco: null, agora: AGORA });
+    const b = await processarReporte(repo, entrada({ dispositivo: "outro-aparelho-22" }), { ip: "2.2.2.2", endereco: null, agora: AGORA });
+    if (a.status !== 200 || b.status !== 200) throw new Error("esperava 200");
+    expect(a.corpo.protocolo).toBe("rep-1");
+    expect(b.corpo.protocolo).toBe("rep-2");
+  });
+
+  it("consulta o status pelo protocolo: em análise, com a ocorrência pública, e recusado com motivo", async () => {
+    const { repo, registros } = bancoFalso();
+    await processarReporte(repo, entrada(), { ip: "1.1.1.1", endereco: null, agora: AGORA });
+    const pendente = await consultarReporte(repo, "rep-1", AGORA);
+    expect(pendente?.status).toBe("pendente");
+    expect(pendente?.evento?.titulo).toBe("Buraco na pista");
+    expect(JSON.stringify(pendente)).not.toMatch(/João|ABC1D23|dispositivo|ip_hash/);
+    registros[0].status = "recusado";
+    registros[0].motivo = "Não descreve uma ocorrência.";
+    const recusado = await consultarReporte(repo, "rep-1", AGORA);
+    expect(recusado).toEqual({ status: "recusado", motivo: "Não descreve uma ocorrência.", evento: null });
+    expect(await consultarReporte(repo, "rep-99", AGORA)).toBeNull();
+  });
+
+  it("consulta não devolve a ocorrência que já expirou", async () => {
+    const { repo } = bancoFalso();
+    await processarReporte(repo, entrada(), { ip: "1.1.1.1", endereco: null, agora: AGORA });
+    const muitoDepois = new Date(AGORA.getTime() + 30 * 24 * 3_600_000);
+    expect((await consultarReporte(repo, "rep-1", muitoDepois))?.evento).toBeNull();
   });
 
   it("o mesmo aparelho não confirma o próprio reporte", async () => {

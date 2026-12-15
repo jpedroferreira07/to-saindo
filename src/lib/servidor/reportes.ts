@@ -89,11 +89,14 @@ export interface RepositorioReportes {
   autorOuJaConfirmou(eventoId: string, dispositivoHash: string): Promise<boolean>;
   confirmar(evento: LinhaEvento, dispositivoHash: string): Promise<LinhaEvento>;
   criarEvento(evento: NovoEvento): Promise<LinhaEvento>;
-  registrar(registro: NovoRegistro): Promise<void>;
+  /** Grava o registro e devolve o id dele: é o protocolo que a pessoa usa para acompanhar o reporte. */
+  registrar(registro: NovoRegistro): Promise<string>;
+  buscarReporte(id: string): Promise<{ status: string; motivo: string | null; event_id: string | null } | null>;
+  eventoPorId(id: string): Promise<LinhaEvento | null>;
 }
 
 export type RespostaReporte =
-  | { status: 200; corpo: { decisao: "publicar" | "juntar" | "recusar"; evento?: LinhaEvento; motivo?: string } }
+  | { status: 200; corpo: { decisao: "publicar" | "juntar" | "recusar"; evento?: LinhaEvento; motivo?: string; protocolo?: string } }
   | { status: 429; corpo: { erro: string } };
 
 /** Hash com sal: o banco guarda só o hash do aparelho e do IP, nunca o valor (LGPD). */
@@ -181,13 +184,33 @@ export async function processarReporte(
       return { status: 200, corpo: { decisao: "recusar", motivo } };
     }
     const evento = await repo.confirmar(parecido, dispositivoHash);
-    await repo.registrar({ ...base, status: "juntado", event_id: parecido.id, motivo: null });
-    return { status: 200, corpo: { decisao: "juntar", evento } };
+    const protocolo = await repo.registrar({ ...base, status: "juntado", event_id: parecido.id, motivo: null });
+    return { status: 200, corpo: { decisao: "juntar", evento, protocolo } };
   }
 
   const evento = await repo.criarEvento(montarEvento(entrada, contexto.endereco, agora, municipio));
-  await repo.registrar({ ...base, status: "pendente", event_id: evento.id, motivo: null });
-  return { status: 200, corpo: { decisao: "publicar", evento } };
+  const protocolo = await repo.registrar({ ...base, status: "pendente", event_id: evento.id, motivo: null });
+  return { status: 200, corpo: { decisao: "publicar", evento, protocolo } };
+}
+
+export interface StatusDoReporte {
+  status: "pendente" | "publicado" | "juntado" | "recusado";
+  motivo: string | null;
+  /** A ocorrência pública ligada ao reporte, enquanto ela valer. Nunca o texto bruto, o aparelho ou o IP. */
+  evento: LinhaEvento | null;
+}
+
+/** Status de um reporte pelo protocolo (id do registro). Null quando não existe. */
+export async function consultarReporte(repo: RepositorioReportes, id: string, agora: Date = new Date()): Promise<StatusDoReporte | null> {
+  const r = await repo.buscarReporte(id);
+  if (!r) return null;
+  const status = (["pendente", "publicado", "juntado", "recusado"] as const).find((s) => s === r.status) ?? "pendente";
+  let evento: LinhaEvento | null = null;
+  if (status !== "recusado" && r.event_id) {
+    const e = await repo.eventoPorId(r.event_id);
+    if (e && Date.parse(e.expira_em) > agora.getTime()) evento = e;
+  }
+  return { status, motivo: status === "recusado" ? r.motivo : null, evento };
 }
 
 function ok<T>(r: { data: T | null; error: { message: string } | null }): T {
@@ -236,7 +259,14 @@ export function repositorioSupabase(db: SupabaseClient): RepositorioReportes {
       return ok<LinhaEvento>(await db.from("events").insert(evento).select(COLUNAS_EVENTO).single());
     },
     async registrar(registro) {
-      ok(await db.from("reports").insert(registro));
+      return ok<{ id: string }>(await db.from("reports").insert(registro).select("id").single()).id;
+    },
+    async buscarReporte(id) {
+      const r = await db.from("reports").select("status,motivo,event_id").eq("id", id).maybeSingle();
+      return ok<{ status: string; motivo: string | null; event_id: string | null } | null>(r);
+    },
+    async eventoPorId(id) {
+      return ok<LinhaEvento | null>(await db.from("events").select(COLUNAS_EVENTO).eq("id", id).maybeSingle());
     },
   };
 }
