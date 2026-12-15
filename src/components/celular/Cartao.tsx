@@ -56,7 +56,7 @@ export function Cartao({ evento, agora, onAbrir, onVerNoMapa, compacto = false }
             {/* Imagem externa da notícia: <img> simples, o domínio muda a cada veículo. */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={evento.imagem} alt="" loading="lazy" referrerPolicy="no-referrer" />
-            <figcaption>Foto: {evento.fonte}</figcaption>
+            <figcaption>{evento.fotoDeReporte ? "Foto de quem reportou, com rostos e placas desfocados" : `Foto: ${evento.fonte}`}</figcaption>
           </figure>
         )}
         <p className="cel-cartao__meta">
