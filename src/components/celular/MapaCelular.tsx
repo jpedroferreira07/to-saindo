@@ -43,6 +43,16 @@ export interface Voo {
   cascata?: boolean;
 }
 
+/** Guia ao vivo: o mapa segue a pessoa, inclinado e girado para o rumo dela. */
+export interface GuiaNoMapa {
+  posicao: LatLng;
+  rumo: number | null;
+  /** Falso quando a pessoa mexeu no mapa: a câmera para de seguir até ela recentralizar. */
+  seguindo: boolean;
+}
+const PITCH_GUIA = 58;
+const ZOOM_GUIA = 17.2;
+
 export type VistaDoMapa = "marcadores" | "hexagonos";
 const CAMADAS_MARCADORES = ["grupos", "grupos-numero", "selecionado", "pontos"] as const;
 
@@ -51,6 +61,10 @@ interface Props {
   selecionadoId: string | null;
   onSelecionar: (id: string | null) => void;
   voo: Voo | null;
+  /** Câmera do guia (estilo Waze); null fora da navegação. */
+  guia?: GuiaNoMapa | null;
+  /** A pessoa arrastou o mapa durante o guia. */
+  onSoltarGuia?: () => void;
   /** Balões (padrão) ou contagem em hexágonos. */
   vista?: VistaDoMapa;
   rota: Rota | null;
@@ -102,7 +116,7 @@ async function criarBalao(tipo: EventoTipo, relato: boolean, tema: 0 | 1): Promi
 }
 
 /** Mapa do app de celular: visto de cima, limitado ao Rio, com balões por tipo, grupos, rota e "você" em magenta. */
-export function MapaCelular({ eventos, selecionadoId, onSelecionar, voo, vista = "marcadores", rota, usuario, escolhendo, onCentro, onErro, ref }: Props) {
+export function MapaCelular({ eventos, selecionadoId, onSelecionar, voo, guia = null, onSoltarGuia, vista = "marcadores", rota, usuario, escolhendo, onCentro, onErro, ref }: Props) {
   const caixa = useRef<HTMLDivElement>(null);
   const mapa = useRef<MapaGL | null>(null);
   const [pronto, setPronto] = useState(false);
@@ -111,7 +125,9 @@ export function MapaCelular({ eventos, selecionadoId, onSelecionar, voo, vista =
   const aoCentrar = useRef(onCentro);
   const escolhendoAgora = useRef(escolhendo);
   const eventosAgora = useRef(eventos);
+  const aoSoltarGuia = useRef(onSoltarGuia);
   useEffect(() => {
+    aoSoltarGuia.current = onSoltarGuia;
     eventosAgora.current = eventos;
     aoSelecionar.current = onSelecionar;
     aoErro.current = onErro;
@@ -207,6 +223,10 @@ export function MapaCelular({ eventos, selecionadoId, onSelecionar, voo, vista =
           layout: { "icon-image": ["get", "icone"], "icon-anchor": "bottom", "icon-offset": [0, 2], "icon-allow-overlap": true },
         });
         instalarHexagonos(m, { tinta: TEXTO[tema], fundo: FUNDO[tema] }, () => eventosAgora.current);
+        // Só gesto da pessoa conta (originalEvent): o movimento da própria câmera do guia não solta o guia.
+        m.on("dragstart", (e: { originalEvent?: unknown }) => {
+          if (e.originalEvent) aoSoltarGuia.current?.();
+        });
         m.on("moveend", () => {
           if (!escolhendoAgora.current) return;
           const c = m.getCenter();
@@ -299,6 +319,33 @@ export function MapaCelular({ eventos, selecionadoId, onSelecionar, voo, vista =
     const c = mapa.current.getCenter();
     aoCentrar.current?.([c.lat, c.lng]);
   }, [escolhendo, pronto]);
+
+  // Câmera do guia: centro na pessoa (um pouco abaixo do meio da tela, para ver mais da frente), rumo e inclinação.
+  const guiaAtivo = guia !== null;
+  const guiaPosicao = guia?.posicao;
+  const guiaRumo = guia?.rumo ?? null;
+  const guiaSeguindo = guia?.seguindo ?? false;
+  useEffect(() => {
+    const m = mapa.current;
+    if (!pronto || !m) return;
+    if (!guiaAtivo) {
+      // Saiu do guia: volta para a vista de cima, com o norte para cima.
+      if (m.getPitch() > 0 || m.getBearing() !== 0) m.easeTo({ pitch: 0, bearing: 0, duration: 700 });
+      return;
+    }
+    if (!guiaSeguindo || !guiaPosicao) return;
+    const altura = m.getContainer().getBoundingClientRect().height;
+    m.easeTo({
+      center: [guiaPosicao[1], guiaPosicao[0]],
+      zoom: ZOOM_GUIA,
+      pitch: PITCH_GUIA,
+      ...(guiaRumo !== null ? { bearing: guiaRumo } : {}),
+      offset: [0, altura * 0.22],
+      duration: 900,
+      easing: (t) => t,
+      essential: true,
+    });
+  }, [pronto, guiaAtivo, guiaSeguindo, guiaPosicao, guiaRumo]);
 
   useEffect(() => {
     if (!pronto || !mapa.current || !voo) return;

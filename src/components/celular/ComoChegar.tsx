@@ -17,6 +17,8 @@ interface Props {
   pegarLocalizacao: () => Promise<LatLng | null>;
   onAbrir: (e: Evento) => void;
   onFechar: () => void;
+  /** Começa o guia ao vivo: o mapa segue a pessoa pela rota. */
+  onIniciar: () => void;
 }
 
 const MEIOS: ReadonlyArray<{ id: ModoRota; rotulo: string }> = [
@@ -39,7 +41,7 @@ function duracao(s: number): string {
 }
 
 /** Como chegar: origem, destino e meio; rota pelas ruas no mapa, tempo sem trânsito e as ocorrências a até ~500 m do caminho. */
-export function ComoChegar({ eventos, rota, onRota, pegarLocalizacao, onAbrir, onFechar }: Props) {
+export function ComoChegar({ eventos, rota, onRota, pegarLocalizacao, onAbrir, onFechar, onIniciar }: Props) {
   const [origem, setOrigem] = useState<Ponto | null>(null);
   const [destino, setDestino] = useState<Ponto | null>(null);
   const [modo, setModo] = useState<ModoRota>("carro");
@@ -133,6 +135,9 @@ export function ComoChegar({ eventos, rota, onRota, pegarLocalizacao, onAbrir, o
           </button>
         </div>
         <div className="cel-rota-acoes">
+          <button type="button" className="cel-botao cel-botao--iniciar" onClick={onIniciar}>
+            Iniciar
+          </button>
           <button type="button" className="cel-pilula" onClick={() => setRecolhida(false)}>
             {n === 0 ? "Nada no caminho" : `${n} ${n === 1 ? "ocorrência" : "ocorrências"} no caminho`}
           </button>
@@ -206,6 +211,9 @@ export function ComoChegar({ eventos, rota, onRota, pegarLocalizacao, onAbrir, o
               {POR_EXTENSO[rota.modo]} · {rota.modo === "carro" || rota.modo === "moto" ? "tempo sem contar o trânsito agora" : "tempo estimado"}
             </p>
           </div>
+          <button type="button" className="cel-botao cel-botao--largo" onClick={onIniciar}>
+            Iniciar guia
+          </button>
           <h3 className="cel-subtitulo">
             No caminho: {n} {n === 1 ? "ocorrência" : "ocorrências"}
           </h3>

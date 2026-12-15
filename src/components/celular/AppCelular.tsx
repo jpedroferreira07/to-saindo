@@ -12,6 +12,8 @@ import { dentroDoRetanguloDoEstado, type LatLng } from "@/lib/geo";
 import { contarPorTipo } from "@/lib/hexagonos";
 import { LISTA_TIPOS, ROTULO_CATEGORIA, TIPOS, categoriaDo, type Categoria, type EventoTipo } from "@/lib/tipos";
 import { descricaoDoLocal, useEnderecoDoPonto } from "@/lib/useEnderecoDoPonto";
+import { chegou, restanteDaRota } from "@/lib/guia";
+import { useGuia } from "@/lib/useGuia";
 import { useAvisosPerto, type AvisoNaTela } from "@/lib/useAvisosPerto";
 import { useOcorrencias } from "@/lib/useOcorrencias";
 import { Icone } from "../icones";
@@ -60,7 +62,13 @@ export function AppCelular() {
   const avisosPerto = useAvisosPerto(dados.eventos, setAlertaPerto);
   // Com os avisos ligados, o ponto "você" no mapa acompanha a localização.
   const localDosAvisos = avisosPerto.local;
-  const usuarioNoMapa = localDosAvisos ?? usuario;
+  // Guia ao vivo: o GPS só liga enquanto a pessoa está guiando.
+  const [guiando, setGuiando] = useState(false);
+  const [seguindo, setSeguindo] = useState(true);
+  const guia = useGuia(guiando);
+  const usuarioNoMapa = (guiando ? guia.posicao : null) ?? localDosAvisos ?? usuario;
+  const restante = guiando && rota && guia.posicao ? restanteDaRota(rota.caminho, guia.posicao) : null;
+  const chegada = guiando && rota && guia.posicao ? chegou(rota.caminho, guia.posicao) : false;
   useEffect(() => {
     if (!alertaPerto) return;
     const t = window.setTimeout(() => setAlertaPerto(null), 8000);
@@ -96,6 +104,19 @@ export function AppCelular() {
   // Alertas novos: o que chegou depois que a pessoa abriu o Feed (a lista não pula enquanto ela lê).
   const novos = vistos ? filtrados.filter((e) => !vistos.has(e.id)).length : 0;
   const listaVisivel = vistos ? filtrados.filter((e) => vistos.has(e.id)) : filtrados;
+
+  function iniciarGuia() {
+    setGuiando(true);
+    setSeguindo(true);
+    setFolha(null);
+    setSelecionadoId(null);
+  }
+
+  /** Fecha o guia e a rota: a folha "Como chegar" guarda origem e destino por conta própria e não sobrevive a ser fechada. */
+  function encerrarGuia() {
+    setGuiando(false);
+    setRota(null);
+  }
 
   function abrirFeed() {
     setAba("feed");
@@ -259,6 +280,8 @@ export function AppCelular() {
             selecionadoId={selecionadoId}
             onSelecionar={setSelecionadoId}
             voo={voo}
+            guia={guiando && guia.posicao ? { posicao: guia.posicao, rumo: guia.rumo, seguindo } : null}
+            onSoltarGuia={() => setSeguindo(false)}
             rota={rota}
             usuario={usuarioNoMapa}
             escolhendo={escolhendoLocal}
@@ -267,7 +290,7 @@ export function AppCelular() {
           />
         )}
 
-        {!escolhendoLocal && folha !== "rota" && (
+        {!escolhendoLocal && folha !== "rota" && !guiando && (
           <div className="cel-topo">
             <div className="cel-topo__linha">
               <span className="cel-topo__marca">
@@ -338,7 +361,37 @@ export function AppCelular() {
           </div>
         )}
 
-        {!escolhendoLocal && !folha && (
+        {guiando && rota && (
+          <div className="cel-guia" role="region" aria-label="Guia ao vivo">
+            <p className="cel-guia__resumo" role="status" aria-live="polite">
+              {chegada ? (
+                <strong className="cel-numero">Você chegou</strong>
+              ) : restante !== null ? (
+                <>
+                  <strong className="cel-numero">{restante >= 1000 ? `${(restante / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} km` : `${restante} m`}</strong>
+                  <span className="cel-apoio">
+                    restantes · cerca de {Math.max(1, Math.round((rota.duracaoS * restante) / Math.max(rota.distanciaM, 1) / 60))} min
+                  </span>
+                </>
+              ) : (
+                <span className="cel-apoio">{guia.erro ?? "Procurando o sinal de GPS…"}</span>
+              )}
+            </p>
+            {guia.erro && restante !== null && <p className="cel-apoio">{guia.erro}</p>}
+            <div className="cel-guia__acoes">
+              {!seguindo && (
+                <button type="button" className="cel-botao" onClick={() => setSeguindo(true)}>
+                  <Icone id="local" /> Recentralizar
+                </button>
+              )}
+              <button type="button" className="cel-botao cel-botao--secundario" onClick={encerrarGuia}>
+                {chegada ? "Concluir" : "Encerrar"}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {!escolhendoLocal && !folha && !guiando && (
           <div className="cel-painel-mapa">
             {botaoReportar}
             {selecionado ? (
@@ -402,7 +455,7 @@ export function AppCelular() {
         )}
 
         {folha === "rota" && (
-          <ComoChegar eventos={dados.eventos} rota={rota} onRota={setRota} pegarLocalizacao={pegarLocalizacao} onAbrir={(e) => setDetalheId(e.id)} onFechar={() => setFolha(null)} />
+          <ComoChegar eventos={dados.eventos} rota={rota} onRota={setRota} pegarLocalizacao={pegarLocalizacao} onAbrir={(e) => setDetalheId(e.id)} onFechar={() => setFolha(null)} onIniciar={iniciarGuia} />
         )}
       </section>
 
