@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { chegou, rumoDoMovimento, restanteDaRota, suavizarRumo } from "./guia";
+import { comprimentoKm } from "./geo";
+import { chegou, progressoNaRota, RAIO_NA_ROTA_M, rumoDoMovimento, restanteDaRota, suavizarRumo, trechoDaRota } from "./guia";
 
 describe("rumo do guia", () => {
   it("usa o rumo do GPS quando o aparelho está andando", () => {
@@ -41,6 +42,58 @@ describe("restante da rota", () => {
 
   it("rota vazia não quebra", () => {
     expect(restanteDaRota([], [-22.95, -43.18])).toBe(0);
+  });
+});
+
+describe("progresso na rota", () => {
+  const caminho: Array<[number, number]> = [[-22.95, -43.18], [-22.94, -43.18], [-22.93, -43.18]];
+
+  it("no meio do primeiro trecho, o que falta começa na pessoa e segue até o destino", () => {
+    const p = progressoNaRota(caminho, [-22.945, -43.18]);
+    expect(p?.indice).toBe(0);
+    expect(p?.distanciaM).toBeLessThan(1);
+    const trecho = trechoDaRota(caminho, p!);
+    expect(trecho).toHaveLength(3);
+    expect(trecho[0][0]).toBeCloseTo(-22.945, 5);
+    expect(trecho[2]).toEqual(caminho[2]);
+  });
+
+  it("avança junto com a pessoa: o trecho encolhe a cada posição", () => {
+    const antes = trechoDaRota(caminho, progressoNaRota(caminho, [-22.945, -43.18])!);
+    const depois = trechoDaRota(caminho, progressoNaRota(caminho, [-22.935, -43.18])!);
+    expect(depois).toHaveLength(2);
+    expect(comprimentoKm(depois)).toBeLessThan(comprimentoKm(antes));
+  });
+
+  it("fora da rota informa a distância (quem chama decide se recorta ou recalcula)", () => {
+    const p = progressoNaRota(caminho, [-22.945, -43.178]);
+    expect(p?.distanciaM).toBeGreaterThan(RAIO_NA_ROTA_M);
+  });
+
+  it("não volta atrás: partindo do segmento 1, o início da rota é ignorado", () => {
+    const p = progressoNaRota(caminho, [-22.9499, -43.18], 1);
+    expect(p?.indice).toBe(1);
+  });
+
+  it("rota que volta a passar perto do começo não faz a pessoa saltar para o fim", () => {
+    // ida para o norte e volta para o sul, 20 m ao lado: ~3 km de rota
+    const ida: Array<[number, number]> = [[-22.95, -43.18], [-22.93, -43.18], [-22.93, -43.1798], [-22.95, -43.1798]];
+    const p = progressoNaRota(ida, [-22.9499, -43.18]);
+    expect(p?.indice).toBe(0);
+  });
+
+  it("sinal que volta depois de um tempo, bem à frente na rota, ainda é achado", () => {
+    const longa: Array<[number, number]> = Array.from({ length: 30 }, (_, i) => [-22.95 + i * 0.002, -43.18]); // ~6,4 km
+    const p = progressoNaRota(longa, [-22.95 + 20.5 * 0.002, -43.18], 0);
+    expect(p?.indice).toBe(20);
+    expect(p!.distanciaM).toBeLessThan(RAIO_NA_ROTA_M);
+  });
+
+  it("rota curta demais ou posição sobre o destino não quebram", () => {
+    expect(progressoNaRota([], [-22.95, -43.18])).toBeNull();
+    expect(progressoNaRota([[-22.95, -43.18]], [-22.95, -43.18])).toBeNull();
+    const fim = progressoNaRota(caminho, [-22.93, -43.18]);
+    expect(trechoDaRota(caminho, fim!)).toHaveLength(2);
   });
 });
 

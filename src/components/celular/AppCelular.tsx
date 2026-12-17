@@ -14,6 +14,7 @@ import { LISTA_TIPOS, ROTULO_CATEGORIA, TIPOS, categoriaDo, type Categoria, type
 import { descricaoDoLocal, useEnderecoDoPonto } from "@/lib/useEnderecoDoPonto";
 import { chegou, restanteDaRota } from "@/lib/guia";
 import { useGuia } from "@/lib/useGuia";
+import { useRecalcularAoSair, useTrechoDaRota } from "@/lib/useRotaAoVivo";
 import { useAvisosPerto, type AvisoNaTela } from "@/lib/useAvisosPerto";
 import { useOcorrencias } from "@/lib/useOcorrencias";
 import { Icone } from "../icones";
@@ -66,8 +67,13 @@ export function AppCelular() {
   // Guia ao vivo: o GPS só liga enquanto a pessoa está guiando.
   const [guiando, setGuiando] = useState(false);
   const [seguindo, setSeguindo] = useState(true);
-  const guia = useGuia(guiando);
-  const usuarioNoMapa = (guiando ? guia.posicao : null) ?? localDosAvisos ?? usuario;
+  // O GPS ao vivo também liga com uma rota na tela quando a pessoa já liberou a localização (usuario != null):
+  // o ponto "você" anda e o trecho já percorrido some da linha, mesmo sem apertar "Iniciar".
+  const acompanhando = guiando || (rota !== null && usuario !== null);
+  const guia = useGuia(acompanhando);
+  const usuarioNoMapa = (acompanhando ? guia.posicao : null) ?? localDosAvisos ?? usuario;
+  const { trecho, foraDaRota } = useTrechoDaRota(rota?.caminho ?? null, acompanhando ? guia.posicao : null);
+  useRecalcularAoSair(guiando, foraDaRota, rota, guia.posicao, dados.eventos, setRota);
   const restante = guiando && rota && guia.posicao ? restanteDaRota(rota.caminho, guia.posicao) : null;
   const chegada = guiando && rota && guia.posicao ? chegou(rota.caminho, guia.posicao) : false;
   useEffect(() => {
@@ -285,6 +291,7 @@ export function AppCelular() {
             guia={guiando && guia.posicao ? { posicao: guia.posicao, rumo: guia.rumo, seguindo } : null}
             onSoltarGuia={() => setSeguindo(false)}
             rota={rota}
+            trecho={trecho}
             usuario={usuarioNoMapa}
             escolhendo={escolhendoLocal}
             onCentro={setCentroAlfinete}

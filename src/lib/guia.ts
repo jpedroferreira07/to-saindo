@@ -54,6 +54,64 @@ export function restanteDaRota(caminho: readonly LatLng[], posicao: LatLng): num
   return Math.round(km * 1000);
 }
 
+/** Até esta distância (m) da linha a pessoa conta como "na rota": cobre o erro do GPS e a largura da rua. */
+export const RAIO_NA_ROTA_M = 60;
+/** Quanto da rota, depois do segmento seguinte, ainda vale como próximo passo (m). Evita saltar para um trecho que passa perto mais adiante (retorno, viaduto). */
+const JANELA_A_FRENTE_M = 400;
+
+export interface Progresso {
+  /** Índice do segmento (caminho[indice] → caminho[indice + 1]) em que a pessoa está. */
+  indice: number;
+  /** Projeção da pessoa sobre a rota. */
+  ponto: LatLng;
+  /** Distância da pessoa até a rota (m). */
+  distanciaM: number;
+}
+
+/** Projeta `p` no segmento a→b (plano local: um grau de longitude vale cos(lat) de um de latitude). */
+function projetarNoSegmento(p: LatLng, a: LatLng, b: LatLng): LatLng {
+  const k = Math.cos((p[0] * Math.PI) / 180);
+  const dx = (b[1] - a[1]) * k;
+  const dy = b[0] - a[0];
+  const tamanho2 = dx * dx + dy * dy;
+  if (tamanho2 === 0) return a;
+  const t = Math.max(0, Math.min(1, (((p[1] - a[1]) * k) * dx + (p[0] - a[0]) * dy) / tamanho2));
+  return [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])];
+}
+
+/** O segmento mais próximo de `posicao`, a partir de `primeiro`. O segmento atual e o seguinte sempre entram (um trecho reto longo
+ *  não prende a pessoa no fim dele); os demais, só enquanto couberem em `janelaM` metros. */
+function maisProximo(caminho: readonly LatLng[], posicao: LatLng, primeiro: number, janelaM: number): Progresso {
+  let melhor: Progresso | null = null;
+  let adiante = 0;
+  for (let i = primeiro; i < caminho.length - 1; i++) {
+    const ponto = projetarNoSegmento(posicao, caminho[i], caminho[i + 1]);
+    const distanciaM = distanciaKm(posicao, ponto) * 1000;
+    if (melhor === null || distanciaM < melhor.distanciaM) melhor = { indice: i, ponto, distanciaM };
+    if (i > primeiro) adiante += distanciaKm(caminho[i], caminho[i + 1]) * 1000;
+    if (adiante > janelaM) break;
+  }
+  return melhor as Progresso; // o laço roda ao menos uma vez: primeiro <= caminho.length - 2
+}
+
+/**
+ * Onde a pessoa está na rota, do segmento `aPartirDe` para a frente (o trecho já percorrido não volta).
+ * Primeiro olha só `JANELA_A_FRENTE_M` metros adiante: uma rota que passa duas vezes pelo mesmo lugar não "pula" para o fim.
+ * Se a pessoa não está na rota nessa janela (sinal que voltou depois de um tempo, túnel), olha o resto da rota.
+ * Rota com menos de 2 pontos: null.
+ */
+export function progressoNaRota(caminho: readonly LatLng[], posicao: LatLng, aPartirDe = 0): Progresso | null {
+  if (caminho.length < 2) return null;
+  const primeiro = Math.min(Math.max(0, aPartirDe), caminho.length - 2);
+  const perto = maisProximo(caminho, posicao, primeiro, JANELA_A_FRENTE_M);
+  return perto.distanciaM <= RAIO_NA_ROTA_M ? perto : maisProximo(caminho, posicao, primeiro, Infinity);
+}
+
+/** A rota que falta: da posição da pessoa sobre a linha até o destino. */
+export function trechoDaRota(caminho: readonly LatLng[], progresso: Progresso): LatLng[] {
+  return [progresso.ponto, ...caminho.slice(progresso.indice + 1)];
+}
+
 export function chegou(caminho: readonly LatLng[], posicao: LatLng): boolean {
   const fim = caminho[caminho.length - 1];
   return fim !== undefined && distanciaKm(posicao, fim) * 1000 < RAIO_CHEGADA_M;

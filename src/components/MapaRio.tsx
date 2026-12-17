@@ -70,6 +70,8 @@ interface Props {
   onSelecionar: (id: string | null) => void;
   voarPara: VooPara | null;
   rota: Rota | null;
+  /** O que falta da rota (da posição da pessoa ao destino). Quando vem, a linha mostra só ele. */
+  trecho?: readonly LatLng[] | null;
   modo: ModoId;
   escolhendoLocal: boolean;
   vista3d: boolean;
@@ -129,7 +131,7 @@ function elementoDoPonto(letra: string): HTMLElement {
 }
 
 /** Mapa do Rio (MapLibre + OpenFreeMap), limitado ao estado, com prédios em 3D. */
-export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, modo, escolhendoLocal, vista3d, visivel, usuario, tema, onErro, ref }: Props) {
+export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, trecho = null, modo, escolhendoLocal, vista3d, visivel, usuario, tema, onErro, ref }: Props) {
   const caixa = useRef<HTMLDivElement>(null);
   const mapa = useRef<MapaGL | null>(null);
   const [pronto, setPronto] = useState(false);
@@ -433,6 +435,14 @@ export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, 
       marcas.forEach((x) => x.remove());
     };
   }, [rota, pronto]);
+
+  /* A linha encolhe conforme a pessoa avança. Efeito à parte: o de cima enquadra a câmera e recria A e B, e isso não pode
+     acontecer a cada posição. Roda depois dele, então o trecho prevalece sobre a rota inteira. */
+  useEffect(() => {
+    const m = mapa.current;
+    if (!m || !pronto || !rota || !trecho) return;
+    (m.getSource("rota") as GeoJSONSource | undefined)?.setData({ type: "Feature", properties: {}, geometry: caminhoParaLinha(trecho) } as never);
+  }, [trecho, rota, pronto]);
 
   /* O veículo do meio escolhido anda pela rota, em loop. */
   useEffect(() => {

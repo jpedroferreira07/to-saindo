@@ -13,6 +13,7 @@ import { dentroDoRetanguloDoEstado, type LatLng } from "@/lib/geo";
 import { MODOS, modoPorId, type ModoId } from "@/lib/modos";
 import { GerenteDeSom } from "@/lib/som";
 import { useMinhaRegiao } from "@/lib/useMinhaRegiao";
+import { useTrechoDaRota } from "@/lib/useRotaAoVivo";
 import { useOcorrencias } from "@/lib/useOcorrencias";
 import { useTema } from "@/lib/tema";
 import { BAIRROS } from "@/lib/bairros";
@@ -229,6 +230,7 @@ export function App() {
   }, [slugDaRegiao, dadosProntos, caminho]);
   // A posição acompanhada (tempo real) vale mais que a "Minha localização" pedida uma vez.
   const posicaoDaPessoa = local.posicao ?? usuario;
+  const { trecho: trechoDaRota } = useTrechoDaRota(rota?.caminho ?? null, posicaoDaPessoa);
 
   const eventosFiltrados = useMemo(() => filtrarEventos(dados.eventos, filtros), [dados.eventos, filtros]);
   // Com uma rota traçada, as ocorrências do caminho viram balões no mapa mesmo fora do filtro de bairro.
@@ -566,6 +568,7 @@ export function App() {
               onSelecionar={setSelecionadoId}
               voarPara={voarPara}
               rota={rota}
+              trecho={trechoDaRota}
               modo={modo}
               escolhendoLocal={reportar.escolhendoLocal}
               vista3d={vista3d}

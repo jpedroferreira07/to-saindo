@@ -73,6 +73,8 @@ interface Props {
   /** Relevo, prédios em 3D e pontos marcantes; libera inclinar e girar com os dedos. */
   vista3d?: boolean;
   rota: Rota | null;
+  /** O que falta da rota (da posição da pessoa ao destino). Quando vem, é ele que a linha mostra, no lugar da rota inteira. */
+  trecho?: readonly LatLng[] | null;
   usuario: LatLng | null;
   /** Alfinete fixo no centro para escolher o local do reporte. */
   escolhendo: boolean;
@@ -121,7 +123,7 @@ async function criarBalao(tipo: EventoTipo, relato: boolean, tema: 0 | 1): Promi
 }
 
 /** Mapa do app de celular: visto de cima, limitado ao Rio, com balões por tipo, grupos, rota e "você" em magenta. */
-export function MapaCelular({ eventos, selecionadoId, onSelecionar, voo, guia = null, onSoltarGuia, vista = "marcadores", vista3d = false, rota, usuario, escolhendo, onCentro, onErro, ref }: Props) {
+export function MapaCelular({ eventos, selecionadoId, onSelecionar, voo, guia = null, onSoltarGuia, vista = "marcadores", vista3d = false, rota, trecho = null, usuario, escolhendo, onCentro, onErro, ref }: Props) {
   const caixa = useRef<HTMLDivElement>(null);
   const mapa = useRef<MapaGL | null>(null);
   const [pronto, setPronto] = useState(false);
@@ -431,6 +433,7 @@ export function MapaCelular({ eventos, selecionadoId, onSelecionar, voo, guia = 
       [Math.max(...lngs), Math.max(...lats)],
     ];
     const enquadrar = (duracao: number) => {
+      if (guiaAtivoAgora.current) return; // rota nova no meio do guia (desvio): a câmera do guia segue a pessoa, não enquadra o trajeto
       const tela = m.getContainer().getBoundingClientRect();
       if (tela.height === 0) return; // aba do Feed aberta: o mapa está escondido
       const folha = document.querySelector(".cel-folha--rota")?.getBoundingClientRect();
@@ -466,6 +469,15 @@ export function MapaCelular({ eventos, selecionadoId, onSelecionar, voo, guia = 
       for (const marca of marcas) marca.remove();
     };
   }, [rota, pronto]);
+
+  // A linha encolhe conforme a pessoa avança. Fica separada do efeito acima de propósito: ele enquadra a câmera
+  // e recria os marcadores, o que não pode acontecer a cada posição do GPS. Roda depois dele, então o trecho prevalece.
+  useEffect(() => {
+    const m = mapa.current;
+    if (!pronto || !m) return;
+    const caminho = trecho ?? rota?.caminho;
+    (m.getSource("rota") as GeoJSONSource | undefined)?.setData((caminho ? caminhoParaLinha(caminho) : vazio) as never);
+  }, [trecho, rota, pronto]);
 
   useEffect(() => {
     const m = mapa.current;
