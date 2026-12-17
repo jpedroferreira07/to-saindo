@@ -12,6 +12,8 @@ const cor = (nome: string) =>
   getComputedStyle(document.documentElement).getPropertyValue(nome).trim();
 
 const VIA_PRINCIPAL = /motorway|trunk|primary/;
+/** Zoom a partir do qual os contornos dos prédios aparecem (os tiles têm todos os prédios desde o 13). */
+const PREDIO_ZOOM_MIN = 13;
 
 export function aplicarEstiloDoMapa(map: MapLibreMap) {
   const c = {
@@ -20,6 +22,8 @@ export function aplicarEstiloDoMapa(map: MapLibreMap) {
     parque: cor("--mapa-parque"),
     rua: cor("--mapa-rua"),
     via: cor("--mapa-via-principal"),
+    predio: cor("--mapa-predio"),
+    contorno: cor("--mapa-predio-contorno"),
     rotulo: cor("--mapa-rotulo"),
   };
 
@@ -32,7 +36,13 @@ export function aplicarEstiloDoMapa(map: MapLibreMap) {
       } else if (layer.type === "fill") {
         if (fonte === "water") map.setPaintProperty(id, "fill-color", c.agua);
         else if (fonte === "park" || fonte === "landcover") map.setPaintProperty(id, "fill-color", c.parque);
-        else map.setPaintProperty(id, "fill-color", c.base);
+        else if (fonte === "building") {
+          // Antes o prédio levava a cor do fundo e sumia. Agora tem tom e contorno próprios, e a camada
+          // vale em todo zoom a partir do 13 (no estilo liberty ela parava no 14, onde só havia o 3D, escondido abaixo).
+          map.setPaintProperty(id, "fill-color", c.predio);
+          map.setPaintProperty(id, "fill-outline-color", c.contorno);
+          map.setLayerZoomRange(id, PREDIO_ZOOM_MIN, 24);
+        } else map.setPaintProperty(id, "fill-color", c.base);
       } else if (layer.type === "fill-extrusion") {
         // visão de cima, sem prédios 3D
         map.setLayoutProperty(id, "visibility", "none");

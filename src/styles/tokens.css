@@ -31,8 +31,10 @@
   --mapa-base: #12161C;
   --mapa-agua: #151D27;
   --mapa-parque: #161C1B;
-  --mapa-rua: #222832;
-  --mapa-via-principal: #2F3744;
+  --mapa-rua: #2A313C;
+  --mapa-via-principal: #3A4453;
+  --mapa-predio: #1D242E;
+  --mapa-predio-contorno: #303947;
   --mapa-rotulo: #6B7480;
 
   --sombra-flutuante: 0 6px 18px rgb(0 0 0 / 0.28);
@@ -60,6 +62,8 @@
   --mapa-parque: #E2E5DD;
   --mapa-rua: #FFFFFF;
   --mapa-via-principal: #FFFFFF;
+  --mapa-predio: #DDD9CE;
+  --mapa-predio-contorno: #C6C1B4;
   --mapa-rotulo: #8A9099;
   --sombra-flutuante: 0 6px 18px rgb(21 24 29 / 0.18);
   --sombra-busca: 0 4px 12px rgb(21 24 29 / 0.10);
@@ -87,6 +91,8 @@
     --mapa-parque: #E2E5DD;
     --mapa-rua: #FFFFFF;
     --mapa-via-principal: #FFFFFF;
+    --mapa-predio: #DDD9CE;
+    --mapa-predio-contorno: #C6C1B4;
     --mapa-rotulo: #8A9099;
     --sombra-flutuante: 0 6px 18px rgb(21 24 29 / 0.18);
     --sombra-busca: 0 4px 12px rgb(21 24 29 / 0.10);
