@@ -8,7 +8,7 @@ import type { Evento } from "@/lib/eventos";
 import { bairroDoFiltro, cidadeDoFiltro, filtrarEventos, maisNovosPrimeiro, slugDoBairro } from "@/lib/filtros";
 import { CAPITAL, type Municipio } from "@/lib/municipios";
 import { SeletorCidade } from "../SeletorCidade";
-import { dentroDoRetanguloDoEstado, type LatLng } from "@/lib/geo";
+import { comprimentoKm, dentroDoRetanguloDoEstado, distanciaKm, type LatLng } from "@/lib/geo";
 import { contarPorTipo } from "@/lib/hexagonos";
 import { LISTA_TIPOS, ROTULO_CATEGORIA, TIPOS, categoriaDo, type Categoria, type EventoTipo } from "@/lib/tipos";
 import { descricaoDoLocal, useEnderecoDoPonto } from "@/lib/useEnderecoDoPonto";
@@ -41,6 +41,8 @@ const MapaCelular = dynamic(() => import("./MapaCelular").then((m) => m.MapaCelu
 
 type Aba = "mapa" | "feed" | "assistente";
 type Folha = null | "reportar" | "rota";
+/** O serviço de rotas encaixa a origem na rua mais próxima: até esta distância (m) da pessoa, a rota "sai dela". */
+const RAIO_ORIGEM_NA_PESSOA_M = 200;
 /** App de celular do Tô saindo (PWA): Mapa e Feed, Reportar, Como chegar e o detalhe da ocorrência. */
 export function AppCelular() {
   const dados = useOcorrencias();
@@ -67,14 +69,16 @@ export function AppCelular() {
   // Guia ao vivo: o GPS só liga enquanto a pessoa está guiando.
   const [guiando, setGuiando] = useState(false);
   const [seguindo, setSeguindo] = useState(true);
-  // O GPS ao vivo também liga com uma rota na tela quando a pessoa já liberou a localização (usuario != null):
-  // o ponto "você" anda e o trecho já percorrido some da linha, mesmo sem apertar "Iniciar".
-  const acompanhando = guiando || (rota !== null && usuario !== null);
+  // O GPS ao vivo também liga, mesmo sem apertar "Iniciar", quando a rota sai de onde a pessoa está (origem
+  // "Minha localização": a permissão já foi dada). Rota entre dois endereços digitados não liga o GPS à toa.
+  const rotaSaiDaPessoa = rota !== null && usuario !== null && distanciaKm(rota.caminho[0], usuario) * 1000 <= RAIO_ORIGEM_NA_PESSOA_M;
+  const acompanhando = guiando || rotaSaiDaPessoa;
   const guia = useGuia(acompanhando);
   const usuarioNoMapa = (acompanhando ? guia.posicao : null) ?? localDosAvisos ?? usuario;
   const { trecho, foraDaRota } = useTrechoDaRota(rota?.caminho ?? null, acompanhando ? guia.posicao : null);
   useRecalcularAoSair(guiando, foraDaRota, rota, guia.posicao, dados.eventos, setRota);
-  const restante = guiando && rota && guia.posicao ? restanteDaRota(rota.caminho, guia.posicao) : null;
+  // Com o trecho em mãos, o número e a linha contam a mesma coisa (o trecho só anda para a frente).
+  const restante = guiando && rota && guia.posicao ? (trecho ? Math.round(comprimentoKm(trecho) * 1000) : restanteDaRota(rota.caminho, guia.posicao)) : null;
   const chegada = guiando && rota && guia.posicao ? chegou(rota.caminho, guia.posicao) : false;
   useEffect(() => {
     if (!alertaPerto) return;

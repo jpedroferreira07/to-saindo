@@ -112,6 +112,27 @@ export function trechoDaRota(caminho: readonly LatLng[], progresso: Progresso): 
   return [progresso.ponto, ...caminho.slice(progresso.indice + 1)];
 }
 
+export function naRota(progresso: Progresso | null): progresso is Progresso {
+  return progresso !== null && progresso.distanciaM <= RAIO_NA_ROTA_M;
+}
+
+/**
+ * O trecho a desenhar. Com a pessoa na rota, a partir dela. Fora da rota (desvio, ou o GPS oscilando perto do limite),
+ * continua o último trecho conhecido: a parte já percorrida nunca volta a aparecer. Sem posição na rota até agora: null.
+ */
+export function trechoParaDesenhar(caminho: readonly LatLng[], atual: Progresso | null, ultimo: Progresso | null): LatLng[] | null {
+  if (naRota(atual)) return trechoDaRota(caminho, atual);
+  return ultimo ? trechoDaRota(caminho, ultimo) : null;
+}
+
+/**
+ * Só pede rota nova se a pessoa andou desde o último pedido. Sem isto, quem para longe de qualquer rua (parque, estacionamento,
+ * GPS impreciso entre prédios) continuaria "fora da rota" mesmo com a rota nova e o app pediria outra a cada intervalo.
+ */
+export function deveRecalcular(aqui: LatLng, origemDoUltimoPedido: LatLng | null): boolean {
+  return origemDoUltimoPedido === null || distanciaKm(aqui, origemDoUltimoPedido) * 1000 > RAIO_NA_ROTA_M;
+}
+
 export function chegou(caminho: readonly LatLng[], posicao: LatLng): boolean {
   const fim = caminho[caminho.length - 1];
   return fim !== undefined && distanciaKm(posicao, fim) * 1000 < RAIO_CHEGADA_M;

@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { comprimentoKm } from "./geo";
-import { chegou, progressoNaRota, RAIO_NA_ROTA_M, rumoDoMovimento, restanteDaRota, suavizarRumo, trechoDaRota } from "./guia";
+import {
+  chegou,
+  deveRecalcular,
+  naRota,
+  progressoNaRota,
+  RAIO_NA_ROTA_M,
+  rumoDoMovimento,
+  restanteDaRota,
+  suavizarRumo,
+  trechoDaRota,
+  trechoParaDesenhar,
+} from "./guia";
 
 describe("rumo do guia", () => {
   it("usa o rumo do GPS quando o aparelho está andando", () => {
@@ -94,6 +105,40 @@ describe("progresso na rota", () => {
     expect(progressoNaRota([[-22.95, -43.18]], [-22.95, -43.18])).toBeNull();
     const fim = progressoNaRota(caminho, [-22.93, -43.18]);
     expect(trechoDaRota(caminho, fim!)).toHaveLength(2);
+  });
+});
+
+describe("trecho a desenhar", () => {
+  const caminho: Array<[number, number]> = [[-22.95, -43.18], [-22.94, -43.18], [-22.93, -43.18]];
+
+  it("na rota, começa na pessoa", () => {
+    const atual = progressoNaRota(caminho, [-22.935, -43.18]);
+    expect(trechoParaDesenhar(caminho, atual, null)?.[0][0]).toBeCloseTo(-22.935, 5);
+  });
+
+  it("GPS saindo da rota mantém o último trecho: a parte percorrida não reaparece", () => {
+    const ultimo = progressoNaRota(caminho, [-22.935, -43.18])!;
+    const fora = progressoNaRota(caminho, [-22.935, -43.175]);
+    expect(naRota(fora)).toBe(false);
+    expect(trechoParaDesenhar(caminho, fora, ultimo)).toEqual(trechoDaRota(caminho, ultimo));
+  });
+
+  it("sem nunca ter estado na rota, não recorta nada", () => {
+    expect(trechoParaDesenhar(caminho, progressoNaRota(caminho, [-22.935, -43.17]), null)).toBeNull();
+  });
+});
+
+describe("recalcular ao sair da rota", () => {
+  it("pede na primeira vez", () => {
+    expect(deveRecalcular([-22.94, -43.18], null)).toBe(true);
+  });
+
+  it("parado no mesmo lugar depois do pedido, não pede de novo", () => {
+    expect(deveRecalcular([-22.9401, -43.18], [-22.94, -43.18])).toBe(false); // ~11 m
+  });
+
+  it("depois de andar mais que o raio da rota, pede de novo", () => {
+    expect(deveRecalcular([-22.941, -43.18], [-22.94, -43.18])).toBe(true); // ~110 m
   });
 });
 
