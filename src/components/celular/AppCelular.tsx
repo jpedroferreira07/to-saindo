@@ -14,6 +14,7 @@ import { LISTA_TIPOS, ROTULO_CATEGORIA, TIPOS, categoriaDo, type Categoria, type
 import { descricaoDoLocal, useEnderecoDoPonto } from "@/lib/useEnderecoDoPonto";
 import { chegou, restanteDaRota } from "@/lib/guia";
 import { useGuia } from "@/lib/useGuia";
+import { useTema } from "@/lib/tema";
 import { useRecalcularAoSair, useTrechoDaRota } from "@/lib/useRotaAoVivo";
 import { useAvisosPerto, type AvisoNaTela } from "@/lib/useAvisosPerto";
 import { useOcorrencias } from "@/lib/useOcorrencias";
@@ -74,6 +75,7 @@ export function AppCelular() {
   const rotaSaiDaPessoa = rota !== null && usuario !== null && distanciaKm(rota.caminho[0], usuario) * 1000 <= RAIO_ORIGEM_NA_PESSOA_M;
   const acompanhando = guiando || rotaSaiDaPessoa;
   const guia = useGuia(acompanhando);
+  const [tema, alternarTema] = useTema();
   const usuarioNoMapa = (acompanhando ? guia.posicao : null) ?? localDosAvisos ?? usuario;
   const { trecho, foraDaRota } = useTrechoDaRota(rota?.caminho ?? null, acompanhando ? guia.posicao : null);
   useRecalcularAoSair(guiando, foraDaRota, rota, guia.posicao, dados.eventos, setRota);
@@ -347,6 +349,18 @@ export function AppCelular() {
               </div>
             )}
           </div>
+        )}
+
+        {/* Tema: flutuante no mapa, abaixo do "i" dos créditos (a fileira do topo já está cheia). Some junto com o topo. */}
+        {!mapaFalhou && !escolhendoLocal && folha !== "rota" && !guiando && (
+          <button
+            type="button"
+            className="cel-pilula cel-pilula--icone cel-tema"
+            onClick={alternarTema}
+            aria-label={tema === "claro" ? "Mudar para o tema escuro" : "Mudar para o tema claro"}
+          >
+            <Icone id={tema === "claro" ? "lua" : "sol"} />
+          </button>
         )}
 
         {escolhendoLocal && (

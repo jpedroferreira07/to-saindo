@@ -256,6 +256,14 @@
 .cel .maplibregl-ctrl-attrib {
   font-size: 11px;
 }
+/* Troca de tema: flutuante no mapa, logo abaixo do "i" dos créditos (116 px do topo + 24 px do "i" + folga). */
+.cel-tema {
+  position: absolute;
+  top: calc(var(--cel-topo-seguro) + 158px);
+  right: 10px;
+  z-index: 2;
+  box-shadow: var(--sombra-flutuante);
+}
 .cel-voce {
   width: 18px;
   height: 18px;

@@ -146,6 +146,8 @@ export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, 
   const em3d = useRef(vista3d);
   const escolhendo = useRef(escolhendoLocal);
   const rumoDaRota = useRef(0);
+  // Ponto A da rota: some quando a linha passa a começar na pessoa.
+  const pontoA = useRef<HTMLElement | null>(null);
   const eventosAgora = useRef(eventos);
   useEffect(() => {
     eventosAgora.current = eventos;
@@ -425,14 +427,16 @@ export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, 
     });
     const painelEl = document.querySelector(".folha--rota");
     if (painelEl) observador.observe(painelEl);
+    pontoA.current = elementoDoPonto("A");
     const marcas: Marker[] = [
-      new maplibregl.Marker({ element: elementoDoPonto("A") }).setLngLat([a[1], a[0]]).addTo(m),
+      new maplibregl.Marker({ element: pontoA.current }).setLngLat([a[1], a[0]]).addTo(m),
       new maplibregl.Marker({ element: elementoDoPonto("B") }).setLngLat([b[1], b[0]]).addTo(m),
     ];
     return () => {
       observador.disconnect();
       cancelAnimationFrame(quadro);
       marcas.forEach((x) => x.remove());
+      pontoA.current = null;
     };
   }, [rota, pronto]);
 
@@ -440,6 +444,7 @@ export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, 
      acontecer a cada posição. Roda depois dele, então o trecho prevalece sobre a rota inteira. */
   useEffect(() => {
     const m = mapa.current;
+    if (pontoA.current) pontoA.current.style.display = trecho ? "none" : "";
     if (!m || !pronto || !rota || !trecho) return;
     (m.getSource("rota") as GeoJSONSource | undefined)?.setData({ type: "Feature", properties: {}, geometry: caminhoParaLinha(trecho) } as never);
   }, [trecho, rota, pronto]);

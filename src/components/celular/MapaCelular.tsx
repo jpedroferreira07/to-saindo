@@ -13,6 +13,7 @@ import { atualizarHexagonos, instalarHexagonos, mostrarHexagonos } from "../cama
 import { abrirListaDoGrupo, idsUnicos } from "../listaDoGrupo";
 import { instalarVista3d, mostrarVista3d } from "../vista3d";
 import { aplicarEstiloDoMapa } from "@/lib/mapa-estilo";
+import { useTema } from "@/lib/tema";
 import { LISTA_TIPOS, categoriaDo, type Categoria, type EventoTipo } from "@/lib/tipos";
 
 maplibregl.setWorkerUrl("/maplibre/maplibre-gl-worker.mjs");
@@ -86,14 +87,6 @@ interface Props {
 
 const vazio = { type: "FeatureCollection" as const, features: [] };
 
-/** 0 = escuro, 1 = claro: vale o tema escolhido no app (data-tema no <html>) e, sem escolha, o do aparelho. */
-function temaAtual(): 0 | 1 {
-  const escolhido = document.documentElement.dataset.tema;
-  if (escolhido === "claro") return 1;
-  if (escolhido === "escuro") return 0;
-  return window.matchMedia("(prefers-color-scheme: light)").matches ? 1 : 0;
-}
-
 /** Balão: gota na cor da categoria, borda na cor do fundo (tracejada quando não confirmado) e o ícone do tipo. */
 async function criarBalao(tipo: EventoTipo, relato: boolean, tema: 0 | 1): Promise<ImageData> {
   const escala = 2;
@@ -134,6 +127,15 @@ export function MapaCelular({ eventos, selecionadoId, onSelecionar, voo, guia = 
   const eventosAgora = useRef(eventos);
   const aoSoltarGuia = useRef(onSoltarGuia);
   const em3d = useRef(vista3d);
+  // Tema escolhido no app (data-tema no <html>; sem escolha, o do aparelho). Trocar o tema refaz o mapa com o outro estilo.
+  const [temaDoApp] = useTema();
+  // Câmera do mapa anterior: ao trocar o tema a pessoa não perde o lugar, o zoom, a inclinação e o giro.
+  const camera = useRef<{ center: [number, number]; zoom: number; pitch: number; bearing: number } | null>(null);
+  // Com o mapa refeito, os efeitos rodam de novo: o voo já feito e o enquadramento da rota já feito não se repetem.
+  const vooFeito = useRef<number | null>(null);
+  const rotaEnquadrada = useRef<Rota | null>(null);
+  // Bolinha de partida da rota: some quando a linha passa a começar na pessoa.
+  const inicioDaRota = useRef<HTMLElement | null>(null);
   useEffect(() => {
     aoSoltarGuia.current = onSoltarGuia;
     em3d.current = vista3d;
@@ -154,14 +156,16 @@ export function MapaCelular({ eventos, selecionadoId, onSelecionar, voo, guia = 
   useEffect(() => {
     if (!caixa.current) return;
     let vivo = true;
-    const tema = temaAtual();
+    const tema: 0 | 1 = temaDoApp === "claro" ? 1 : 0;
     let m: MapaGL;
     try {
       m = new maplibregl.Map({
         container: caixa.current,
         style: tema === 1 ? ESTILO.claro : ESTILO.escuro,
-        center: [RIO_CENTRO[1], RIO_CENTRO[0]],
-        zoom: 11.4,
+        center: camera.current?.center ?? [RIO_CENTRO[1], RIO_CENTRO[0]],
+        zoom: camera.current?.zoom ?? 11.4,
+        pitch: camera.current?.pitch ?? 0,
+        bearing: camera.current?.bearing ?? 0,
         minZoom: 9.5,
         maxZoom: 18,
         maxBounds: ESTADO_BOUNDS as unknown as LngLatBoundsLike,
@@ -285,11 +289,13 @@ export function MapaCelular({ eventos, selecionadoId, onSelecionar, voo, guia = 
     });
     return () => {
       vivo = false;
+      const centro = m.getCenter();
+      camera.current = { center: [centro.lng, centro.lat], zoom: m.getZoom(), pitch: m.getPitch(), bearing: m.getBearing() };
       setPronto(false);
       m.remove();
       mapa.current = null;
     };
-  }, []);
+  }, [temaDoApp]);
 
   useEffect(() => {
     if (!pronto || !mapa.current) return;
@@ -395,7 +401,8 @@ export function MapaCelular({ eventos, selecionadoId, onSelecionar, voo, guia = 
   }, [pronto, guiaAtivo, guiaSeguindo, guiaPosicao, guiaRumo]);
 
   useEffect(() => {
-    if (!pronto || !mapa.current || !voo) return;
+    if (!pronto || !mapa.current || !voo || vooFeito.current === voo.chave) return;
+    vooFeito.current = voo.chave;
     mapa.current.flyTo(
       voo.cascata
         ? { center: [voo.lng, voo.lat], zoom: voo.zoom ?? 15, speed: 1.1, curve: 1.7, maxDuration: 2600, essential: true }
@@ -412,6 +419,7 @@ export function MapaCelular({ eventos, selecionadoId, onSelecionar, voo, guia = 
     // Início (bolinha) e fim (alfinete) da rota.
     const inicio = document.createElement("div");
     inicio.className = "cel-rota-inicio";
+    inicioDaRota.current = inicio;
     const fim = document.createElement("div");
     fim.className = "cel-rota-fim";
     fim.innerHTML =
@@ -445,7 +453,11 @@ export function MapaCelular({ eventos, selecionadoId, onSelecionar, voo, guia = 
       const lados = Math.min(margem, tela.width / 8);
       m.fitBounds(limites, { padding: { top, bottom, left: lados, right: lados }, maxZoom: 16, duration: duracao });
     };
-    enquadrar(800);
+    // Mapa refeito (troca de tema) com a mesma rota: a câmera guardada já mostra o que a pessoa via.
+    if (rotaEnquadrada.current !== rota) {
+      rotaEnquadrada.current = rota;
+      enquadrar(800);
+    }
 
     let quadro = 0;
     let medidaAntes = "";
@@ -467,6 +479,7 @@ export function MapaCelular({ eventos, selecionadoId, onSelecionar, voo, guia = 
       observador.disconnect();
       cancelAnimationFrame(quadro);
       for (const marca of marcas) marca.remove();
+      inicioDaRota.current = null;
     };
   }, [rota, pronto]);
 
@@ -477,6 +490,7 @@ export function MapaCelular({ eventos, selecionadoId, onSelecionar, voo, guia = 
     if (!pronto || !m) return;
     const caminho = trecho ?? rota?.caminho;
     (m.getSource("rota") as GeoJSONSource | undefined)?.setData((caminho ? caminhoParaLinha(caminho) : vazio) as never);
+    if (inicioDaRota.current) inicioDaRota.current.style.display = trecho ? "none" : "";
   }, [trecho, rota, pronto]);
 
   useEffect(() => {
