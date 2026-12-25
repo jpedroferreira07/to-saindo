@@ -9,10 +9,10 @@ import { baixarTexto, filtrarValidas, textoDoXml, type Coleta } from "./comum";
 const PAINEL = "https://painelcemadenrj.defesacivil.rj.gov.br/monitoramento/v2/municipio/";
 const FONTE = "Cemaden-RJ (Defesa Civil)";
 /**
- * O nível vale até mudar, e a linha é renovada a cada coleta. A validade cobre o intervalo entre coletas (na prática, mais de 6 h);
- * quando o risco baixa, a linha sai na hora por `encerrados`, sem esperar vencer.
+ * O nível vale até mudar, e a linha é renovada a cada coleta (5 min). A validade só conta se o painel sair do ar: segura o aviso por
+ * um tempo curto, sem deixar risco velho no mapa. Quando o risco baixa, a linha sai na hora por `encerrados`.
  */
-const VALIDADE_H = 9;
+const VALIDADE_H = 3;
 
 export type TipoDeRisco = "deslizamento" | "hidrologico";
 

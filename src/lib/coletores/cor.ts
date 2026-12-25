@@ -11,10 +11,7 @@ import { baixarTexto, filtrarValidas, textoDoXml, type Coleta } from "./comum";
 export const URL_COR =
   "https://cor.rio/wp-json/wp/v2/posts?per_page=20&search=interdi&orderby=date&order=desc&_fields=id,date,title,link,content";
 const FONTE = "COR Rio";
-/**
- * A interdição da noite entra no fim da tarde, para quem vai sair e voltar tarde; o cartão diz "começa às 23h30".
- * A folga também cobre a coleta agendada, que na prática chega a passar mais de 6 h sem rodar.
- */
+/** A interdição da noite entra no meio da tarde, para quem vai sair e voltar tarde; o cartão diz "começa às 23h30". */
 const ANTECEDENCIA_H = 8;
 /** Uma interdição de manutenção dura uma madrugada. Mais que isto é erro de leitura. */
 const MAX_DURACAO_H = 12;

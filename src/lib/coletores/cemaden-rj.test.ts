@@ -21,7 +21,7 @@ describe("Risco por município (Cemaden-RJ)", () => {
       titulo: "Risco alto de deslizamento em Petrópolis",
       bairro: "Petrópolis",
       inicio: "2026-12-25T09:57:13.000Z",
-      expira_em: "2026-12-26T00:00:00.000Z",
+      expira_em: "2026-12-25T18:00:00.000Z",
       confianca: "oficial",
       id_externo: "deslizamento-3303906",
     });
