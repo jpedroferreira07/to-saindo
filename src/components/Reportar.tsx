@@ -20,7 +20,7 @@ interface Props {
   onFechar: () => void;
   onEscolherNoMapa: () => void;
   /** O reporte foi aceito: a ocorrência vai para o mapa e o feed. */
-  onPublicado: (evento: Evento, origem: "servidor" | "exemplo") => void;
+  onPublicado: () => void;
   onVerNoMapa: (evento: Evento) => void;
 }
 
@@ -35,7 +35,7 @@ export function Reportar({ aberto, local, onFechar, onEscolherNoMapa, onPublicad
   const [texto, setTexto] = useState("");
   const [erro, setErro] = useState("");
   const [enviando, setEnviando] = useState(false);
-  const [resultado, setResultado] = useState<{ r: ResultadoReporte; origem: "servidor" | "exemplo" } | null>(null);
+  const [resultado, setResultado] = useState<ResultadoReporte | null>(null);
 
   useEffect(() => {
     const d = dialogo.current;
@@ -70,10 +70,10 @@ export function Reportar({ aberto, local, onFechar, onEscolherNoMapa, onPublicad
     }
     setEnviando(true);
     try {
-      const resp = await enviarReporte({ texto, tipo, lat: local.lat, lng: local.lng, dispositivo: obterDispositivo() });
+      const r = await enviarReporte({ texto, tipo, lat: local.lat, lng: local.lng, dispositivo: obterDispositivo() });
       registrarEnvio();
-      setResultado({ r: resp.dados, origem: resp.origem });
-      if (resp.dados.decisao !== "recusar" && resp.dados.evento) onPublicado(resp.dados.evento, resp.origem);
+      setResultado(r);
+      if (r.decisao !== "recusar") onPublicado();
     } catch (e2) {
       setErro(e2 instanceof Error ? e2.message : "Não conseguimos enviar agora. Tente de novo.");
     } finally {
@@ -99,20 +99,17 @@ export function Reportar({ aberto, local, onFechar, onEscolherNoMapa, onPublicad
       {resultado ? (
         <div className="reporte__resultado" role="status">
           <p className="reporte__mensagem">
-            {resultado.r.decisao === "publicar" && "Publicado como não confirmado. Obrigado!"}
-            {resultado.r.decisao === "juntar" && "Já tinha um reporte disso aqui perto. Contamos o seu como confirmação."}
-            {resultado.r.decisao === "recusar" && `Não publicamos: ${resultado.r.motivo ?? "o reporte não se encaixa nas regras do mapa."}`}
+            {resultado.decisao === "publicar" && "Publicado como não confirmado. Obrigado!"}
+            {resultado.decisao === "juntar" && "Já tinha um reporte disso aqui perto. Contamos o seu como confirmação."}
+            {resultado.decisao === "recusar" && `Não publicamos: ${resultado.motivo ?? "o reporte não se encaixa nas regras do mapa."}`}
           </p>
-          {resultado.origem === "exemplo" && (
-            <p className="nota">Modo de exemplo: o servidor ainda não respondeu, então este reporte aparece só neste aparelho.</p>
-          )}
           <div className="botoes">
-            {resultado.r.evento && (
+            {resultado.evento && (
               <button
                 type="button"
                 className="botao botao--led"
                 onClick={() => {
-                  onVerNoMapa(resultado.r.evento as Evento);
+                  onVerNoMapa(resultado.evento as Evento);
                   fechar();
                 }}
               >

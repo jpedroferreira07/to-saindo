@@ -22,7 +22,7 @@ interface Props {
   onFechar: () => void;
   onAjustarNoMapa: () => void;
   onUsarLocalizacao: () => void;
-  onPublicado: (e: Evento, origem: "servidor" | "exemplo") => void;
+  onPublicado: () => void;
   onVerNoMapa: (e: Evento) => void;
 }
 
@@ -123,7 +123,7 @@ export function Reportar({ local, endereco, onFechar, onAjustarNoMapa, onUsarLoc
     }
     const espera = esperaParaReportar();
     if (espera > 0) {
-      setErro(`Você já enviou vários reportes agora há pouco. Tente de novo em ${Math.ceil(espera / 60_000)} min.`);
+      setErro(`Você já enviou vários reportes agora há pouco. Tente de novo em ${espera} min.`);
       return;
     }
     setEnviando(true);
@@ -138,19 +138,19 @@ export function Reportar({ local, endereco, onFechar, onAjustarNoMapa, onUsarLoc
       });
       registrarEnvio();
       setConferindo(null);
-      setResultado(r.dados);
-      if (foto && r.dados.protocolo && r.dados.decisao !== "recusar") {
-        void enviarFoto(r.dados.protocolo, foto.blob, obterDispositivo()).then(setFotoEnviada);
+      setResultado(r);
+      if (foto && r.protocolo && r.decisao !== "recusar") {
+        void enviarFoto(r.protocolo, foto.blob, obterDispositivo()).then(setFotoEnviada);
       }
-      if (r.dados.protocolo) {
+      if (r.protocolo) {
         lembrarReporte({
-          id: r.dados.protocolo,
+          id: r.protocolo,
           criadoEm: new Date().toISOString(),
-          tipo: r.dados.evento?.tipo ?? tipoEnviado ?? "outro",
-          titulo: r.dados.evento?.titulo ?? TIPOS[tipoEnviado ?? "outro"].rotulo,
+          tipo: r.evento?.tipo ?? tipoEnviado ?? "outro",
+          titulo: r.evento?.titulo ?? TIPOS[tipoEnviado ?? "outro"].rotulo,
         });
       }
-      if (r.dados.evento && r.dados.decisao !== "recusar") onPublicado(r.dados.evento, r.origem);
+      if (r.decisao !== "recusar") onPublicado();
     } catch (e) {
       setErro(e instanceof Error ? e.message : "Não deu para enviar agora. Tente de novo.");
     } finally {

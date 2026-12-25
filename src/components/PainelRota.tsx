@@ -10,6 +10,8 @@ import { CenaTransporte } from "./CenaTransporte";
 import { Icone } from "./icones";
 
 interface Props {
+  /** Sem servidor: de quando é a lista usada no trajeto. Sem isto, "nada no caminho" pareceria informação de agora. */
+  avisoSemServidor: string | null;
   eventos: readonly Evento[];
   agora: Date | null;
   modo: ModoId;
@@ -34,7 +36,7 @@ function formatarDuracao(s: number): string {
 }
 
 /** "Como chegar": origem, destino, meio de transporte, rota no mapa e as ocorrências do caminho. */
-export function PainelRota({ eventos, agora, modo, onModo, onRota, selecionado, onFecharSelecao, onVerNoMapa, onUsarLocalizacao, onFechar }: Props) {
+export function PainelRota({ avisoSemServidor, eventos, agora, modo, onModo, onRota, selecionado, onFecharSelecao, onVerNoMapa, onUsarLocalizacao, onFechar }: Props) {
   const detalhe = useRef<HTMLDivElement>(null);
   const idSelecionado = selecionado?.id;
   useEffect(() => {
@@ -201,8 +203,9 @@ export function PainelRota({ eventos, agora, modo, onModo, onRota, selecionado, 
           <h3 className="rota__subtitulo">
             No caminho: {rota.ocorrencias.length} {rota.ocorrencias.length === 1 ? "ocorrência" : "ocorrências"}
           </h3>
+          {avisoSemServidor && <p className="nota">{avisoSemServidor}</p>}
           {rota.ocorrencias.length === 0 ? (
-            <p className="apoio">Nenhuma ocorrência ativa a menos de 500 m da rota. Sem dados, a gente não inventa.</p>
+            <p className="apoio">{avisoSemServidor ? "Isso não quer dizer que o caminho esteja livre." : "Nenhuma ocorrência ativa a menos de 500 m da rota. Sem dados, a gente não inventa."}</p>
           ) : (
             <ul className="lista-cartoes">
               {rota.ocorrencias.map((e) => (

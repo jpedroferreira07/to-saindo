@@ -1,17 +1,17 @@
 import { z } from "zod";
 import { resolverBairro } from "./bairros";
-import { estaAtivo, eventosExemplo, lerLinhaDoBanco, type Evento } from "./eventos";
+import { estaAtivo, lerLinhaDoBanco, type Evento } from "./eventos";
 import { comprimentoKm, dentroDoRetanguloDoEstado, type LatLng } from "./geo";
 import { rotaOsrm, type ModoRota } from "./roteamento";
-import { categoriaDo, ehTipo, TIPOS, type EventoTipo } from "./tipos";
+import { TIPOS, type EventoTipo } from "./tipos";
 import { ocorrenciasNoCaminho } from "./trajeto";
 
 /**
  * Cliente das rotas de API (contratos em docs/PLANO-APP.md, seção 9).
- * As rotas são dos colegas: enquanto não respondem, cada função cai num plano B local com o mesmo formato
- * e devolve `origem: "exemplo"`, para a tela avisar. Toda resposta é validada antes de usar.
+ * Toda resposta é validada antes de usar. Sem servidor, a tela diz que está sem conexão: nunca mostramos ocorrência
+ * fictícia no lugar da real nem damos por enviado um reporte que ninguém recebeu.
  */
-export type OrigemDosDados = "servidor" | "exemplo";
+export type OrigemDosDados = "servidor" | "sem-servidor";
 export interface Resposta<T> {
   dados: T;
   origem: OrigemDosDados;
@@ -19,24 +19,33 @@ export interface Resposta<T> {
 
 const TEMPO_MS = 8000;
 
+/** Resposta de erro do servidor, com o motivo em português quando ele manda um (`{ erro }`). */
+class ErroHttp extends Error {
+  constructor(
+    readonly status: number,
+    readonly motivo: string | null,
+  ) {
+    super(`HTTP ${status}`);
+  }
+}
+
+const esquemaErro = z.object({ erro: z.string().trim().min(1).max(200) });
+
 async function pedir(url: string, init?: RequestInit): Promise<unknown> {
   const r = await fetch(url, { ...init, signal: AbortSignal.timeout(TEMPO_MS), headers: { Accept: "application/json", ...init?.headers } });
-  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  if (!r.ok) {
+    const corpo = esquemaErro.safeParse(await r.json().catch(() => null));
+    throw new ErroHttp(r.status, corpo.success ? corpo.data.erro : null);
+  }
   return r.json();
 }
 
 /* ---------- Ocorrências ---------- */
 
-export async function listarOcorrencias(agora: Date = new Date()): Promise<Resposta<Evento[]>> {
-  try {
-    const bruto = await pedir("/api/ocorrencias");
-    const linhas = z.array(z.unknown()).parse(bruto);
-    const eventos = linhas.map(lerLinhaDoBanco).filter((e): e is Evento => e !== null && estaAtivo(e, agora));
-    return { dados: eventos, origem: "servidor" };
-  } catch {
-    // Servidor fora do ar: ocorrências fictícias, com selo "exemplo" e aviso na tela (origem "exemplo").
-    return { dados: eventosExemplo(agora).filter((e) => estaAtivo(e, agora)), origem: "exemplo" };
-  }
+/** Ocorrências ativas de agora. Lança erro se o servidor não responder: quem chama decide o que mostrar (ver `useOcorrencias`). */
+export async function listarOcorrencias(agora: Date = new Date()): Promise<Evento[]> {
+  const linhas = z.array(z.unknown()).parse(await pedir("/api/ocorrencias"));
+  return linhas.map(lerLinhaDoBanco).filter((e): e is Evento => e !== null && estaAtivo(e, agora));
 }
 
 /** Junta uma ocorrência nova (ou atualizada) à lista, sem duplicar o id. */
@@ -179,7 +188,7 @@ export async function calcularRota(
           aproximada: true,
           modo,
         },
-        origem: "exemplo",
+        origem: "sem-servidor",
       };
     }
   }
@@ -249,7 +258,7 @@ export interface ResultadoReporte {
   decisao: "publicar" | "juntar" | "recusar";
   evento?: Evento;
   motivo?: string;
-  /** Id do registro no servidor: a pessoa acompanha o reporte por ele (só vem do servidor, nunca no modo de exemplo). */
+  /** Id do registro no servidor: a pessoa acompanha o reporte por ele. */
   protocolo?: string;
 }
 
@@ -262,7 +271,14 @@ export function validarReporte(r: Pick<NovoReporte, "texto" | "lat" | "lng">): s
   return null;
 }
 
-export async function enviarReporte(r: NovoReporte, agora: Date = new Date()): Promise<Resposta<ResultadoReporte>> {
+const SEM_RESPOSTA = "Não conseguimos enviar: o servidor não respondeu. Tente de novo em instantes.";
+const RECUSADO = "Não conseguimos enviar o reporte agora. Confira os dados e tente de novo.";
+
+/**
+ * Envia o reporte. Só devolve resultado quando o servidor confirmou que recebeu; em qualquer outro caso lança um erro
+ * com texto pronto para a tela. Reenviar é seguro: o servidor reconhece o mesmo aparelho no mesmo lugar e não duplica.
+ */
+export async function enviarReporte(r: NovoReporte): Promise<ResultadoReporte> {
   const erro = validarReporte(r);
   if (erro) throw new Error(erro);
   try {
@@ -273,42 +289,14 @@ export async function enviarReporte(r: NovoReporte, agora: Date = new Date()): P
     });
     const resp = esquemaReporte.parse(bruto);
     return {
-      dados: {
-        decisao: resp.decisao,
-        evento: resp.evento ? (lerLinhaDoBanco(resp.evento) ?? undefined) : undefined,
-        motivo: resp.motivo,
-        protocolo: resp.protocolo,
-      },
-      origem: "servidor",
+      decisao: resp.decisao,
+      evento: resp.evento ? (lerLinhaDoBanco(resp.evento) ?? undefined) : undefined,
+      motivo: resp.motivo,
+      protocolo: resp.protocolo,
     };
   } catch (e) {
-    if (e instanceof Error && /^HTTP 4\d\d$/.test(e.message) && e.message !== "HTTP 404") {
-      throw new Error("Não conseguimos enviar o reporte agora. Confira os dados e tente de novo.");
-    }
-    // Plano B (servidor ainda sem a rota): o reporte aparece só neste aparelho, marcado como exemplo.
-    const tipo: EventoTipo = r.tipo && ehTipo(r.tipo) ? r.tipo : "outro";
-    const local = localMaisPerto(r.lat, r.lng);
-    const inicio = agora.toISOString();
-    const evento: Evento = {
-      id: `local-${agora.getTime()}`,
-      tipo,
-      categoria: categoriaDo(tipo),
-      titulo: tituloDoReporte(tipo, r.endereco?.rua),
-      descricao: r.texto.trim().slice(0, 400),
-      bairro: r.endereco?.bairro ?? local.bairro,
-      municipio: local.municipio.nome,
-      lat: r.lat,
-      lng: r.lng,
-      inicio,
-      expira_em: new Date(agora.getTime() + TIPOS[tipo].validadeH * 3_600_000).toISOString(),
-      fonte: "Usuários",
-      origem: "usuario",
-      confianca: "relato",
-      severidade: 1,
-      confirmacoes: 1,
-      exemplo: true,
-    };
-    return { dados: { decisao: "publicar", evento }, origem: "exemplo" };
+    if (e instanceof ErroHttp && e.status < 500) throw new Error(e.motivo ?? RECUSADO);
+    throw new Error(SEM_RESPOSTA);
   }
 }
 

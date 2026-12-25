@@ -2,6 +2,7 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { haQuanto, horaDoRio, type Evento } from "@/lib/eventos";
+import { SEM_DADOS_DE_AGORA } from "@/lib/ultima-lista";
 import { bairroPorSlug, localDoEvento, maisNovosPrimeiro, slugDoBairro, type Aba } from "@/lib/filtros";
 import { distanciaKm } from "@/lib/geo";
 import { MODOS, type ModoId } from "@/lib/modos";
@@ -371,11 +372,12 @@ interface Props {
   /** Abre a conta (login, perfil e rotas padrão). */
   onAbrirConta: () => void;
   carregando: boolean;
-  exemplo: boolean;
+  /** Sem servidor: texto curto que acompanha a contagem (de quando é a lista). */
+  semServidor: string | null;
 }
 
 /** Primeira tela: o mapa só carrega depois que a pessoa escolhe entrar. */
-export function Boasvindas({ cidade, bairro, onLocal, onEntrar, onBairroRapido, eventos, agora, onVerNoMapa, modo, onModo, localizacao, onAbrirConta, carregando, exemplo }: Props) {
+export function Boasvindas({ cidade, bairro, onLocal, onEntrar, onBairroRapido, eventos, agora, onVerNoMapa, modo, onModo, localizacao, onAbrirConta, carregando, semServidor }: Props) {
   const [tema, alternarTema] = useTema();
   const noSubsolo = modo === "metro";
   // Carregamento preguiçoso: a imagem do subsolo só é baixada quando alguém passa o mouse no metrô, escolhe o metrô ou com o navegador ocioso.
@@ -524,7 +526,8 @@ export function Boasvindas({ cidade, bairro, onLocal, onEntrar, onBairroRapido, 
   }, [carregando]);
 
   const total = eventos.length;
-  const status = carregando ? "Carregando as ocorrências…" : `${total} ${total === 1 ? "ocorrência ativa" : "ocorrências ativas"} no estado do Rio agora${exemplo ? " · avisos de exemplo" : ""}`;
+  const semDados = semServidor !== null && total === 0;
+  const status = carregando ? "Carregando as ocorrências…" : semDados ? SEM_DADOS_DE_AGORA : `${total} ${total === 1 ? "ocorrência ativa" : "ocorrências ativas"} no estado do Rio agora${semServidor ? ` · ${semServidor}` : ""}`;
 
   return (
     <div className="boasvindas" ref={raiz}>
@@ -747,7 +750,7 @@ export function Boasvindas({ cidade, bairro, onLocal, onEntrar, onBairroRapido, 
                     </span>
                   </div>
                 ) : pertoDeMim.length === 0 ? (
-                  <p className="para-voce__vazio">Nenhuma ocorrência ativa a menos de {RAIO_PARA_VOCE_KM} km de você agora. Sem dados, a gente não inventa.</p>
+                  <p className="para-voce__vazio">{semDados ? `${SEM_DADOS_DE_AGORA}.` : `Nenhuma ocorrência ativa a menos de ${RAIO_PARA_VOCE_KM} km de você agora. Sem dados, a gente não inventa.`}</p>
                 ) : (
                   <ul className="para-voce__cartoes">
                     {pertoDeMim.map(({ e, km }) => (

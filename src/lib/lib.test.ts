@@ -39,9 +39,21 @@ describe("eventos", () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify([real]), { status: 200 })));
     try {
       const r = await listarOcorrencias(AGORA);
-      expect(r.origem).toBe("servidor");
-      expect(r.dados.map((e) => e.id)).toEqual(["real-1"]);
-      expect(r.dados.some((e) => e.exemplo)).toBe(false);
+      expect(r.map((e) => e.id)).toEqual(["real-1"]);
+      expect(r.some((e) => e.exemplo)).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it.each([
+    ["a rede cai", () => Promise.reject(new TypeError("falhou"))],
+    ["o servidor devolve 503", () => Promise.resolve(new Response("{}", { status: 503 }))],
+    ["a resposta não é uma lista", () => Promise.resolve(new Response('{"erro":"x"}', { status: 200 }))],
+  ])("quando %s, dá erro em vez de inventar ocorrências", async (_caso, resposta) => {
+    vi.stubGlobal("fetch", vi.fn(resposta));
+    try {
+      await expect(listarOcorrencias(AGORA)).rejects.toThrow();
     } finally {
       vi.unstubAllGlobals();
     }

@@ -19,26 +19,30 @@ interface Props {
 }
 
 const NOTA: Record<Evento["origem"], string> = {
-  noticia: "Resumo escrito pela IA do Tô saindo, com palavras próprias, a partir da notícia. Confira na fonte.",
+  noticia: "O título é do próprio veículo e o ponto no mapa é aproximado. Confira os detalhes na fonte.",
   usuario: "Texto revisado pela IA antes de publicar: nomes, placas e descrições de pessoas são removidos. Vira confirmado quando outra pessoa reportar a mesma coisa.",
   oficial: "Dado oficial, atualizado pela fonte a cada poucos minutos.",
 };
-const ROTULO_TEXTO: Record<Evento["origem"], string> = { noticia: "Resumo", usuario: "O que a pessoa viu", oficial: "O que os dados mostram" };
+const ROTULO_TEXTO: Record<Evento["origem"], string> = { noticia: "Sobre a notícia", usuario: "O que a pessoa viu", oficial: "O que os dados mostram" };
 
 /** Detalhe da ocorrência: tipo, título, imagem da notícia, horário, local, validade, fonte e descrição. */
 export function Detalhe({ evento, agora, onVoltar, onVerNoMapa, onConfirmado }: Props) {
-  const [confirmando, setConfirmando] = useState<"nao" | "enviando" | "feito" | "erro">("nao");
+  const [confirmando, setConfirmando] = useState<"nao" | "enviando" | "feito">("nao");
+  const [erro, setErro] = useState("");
   const podeConfirmar = evento.origem === "usuario" && evento.confianca === "relato";
 
   async function euTambemVi() {
+    setErro("");
     setConfirmando("enviando");
     try {
       // A triagem junta reportes do mesmo tipo a até ~300 m: um segundo reporte vira confirmação.
-      await enviarReporte({ texto: `Eu também vi: ${evento.titulo}`, tipo: evento.tipo, lat: evento.lat, lng: evento.lng, dispositivo: obterDispositivo() });
+      const r = await enviarReporte({ texto: `Eu também vi: ${evento.titulo}`, tipo: evento.tipo, lat: evento.lat, lng: evento.lng, dispositivo: obterDispositivo() });
+      if (r.decisao === "recusar") throw new Error(r.motivo ?? "Não deu para contar a sua confirmação.");
       setConfirmando("feito");
       onConfirmado();
-    } catch {
-      setConfirmando("erro");
+    } catch (e) {
+      setConfirmando("nao");
+      setErro(e instanceof Error ? e.message : "Não deu para confirmar agora. Tente de novo em instantes.");
     }
   }
 
@@ -104,9 +108,9 @@ export function Detalhe({ evento, agora, onVoltar, onVerNoMapa, onConfirmado }: 
           Ver no mapa
         </button>
       </div>
-      {confirmando === "erro" && (
+      {erro && (
         <p className="cel-aviso" role="alert">
-          Não deu para confirmar agora. Tente de novo em instantes.
+          {erro}
         </p>
       )}
     </div>

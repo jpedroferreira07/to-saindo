@@ -15,6 +15,7 @@ import { GerenteDeSom } from "@/lib/som";
 import { useCidade } from "@/lib/useCidade";
 import { useMinhaRegiao } from "@/lib/useMinhaRegiao";
 import { useTrechoDaRota } from "@/lib/useRotaAoVivo";
+import { avisoSemServidor, SEM_DADOS_DE_AGORA, seloSemServidor } from "@/lib/ultima-lista";
 import { useOcorrencias } from "@/lib/useOcorrencias";
 import { useTema } from "@/lib/tema";
 import { BAIRROS } from "@/lib/bairros";
@@ -216,6 +217,8 @@ export function App() {
   }, [dados.origem, dados.eventos]);
   // O voo espera a primeira carga das ocorrências: assim ele já enquadra os avisos do bairro, em uma única animação.
   const dadosProntos = dados.origem !== null;
+  const semServidor = dados.origem === "sem-servidor" ? seloSemServidor(dados.recebidaEm) : null;
+  const avisoServidor = semServidor ? avisoSemServidor(dados.recebidaEm, dados.agora) : null;
   useEffect(() => {
     // undefined = ainda sem posição. Só mexe no filtro quando a região muda: a escolha manual do bairro vale até a pessoa mudar de região.
     // Lê os filtros da URL no momento (e não do estado) para não refazer o filtro a cada clique da pessoa.
@@ -380,9 +383,8 @@ export function App() {
     setReportar({ aberto: true, escolhendoLocal: false });
   }
 
-  function reportePublicado(e: Evento, origem: "servidor" | "exemplo") {
-    if (origem === "exemplo") dados.adicionarLocal(e);
-    else void dados.recarregar();
+  function reportePublicado() {
+    void dados.recarregar();
     setLocalReporte(null);
   }
 
@@ -473,7 +475,7 @@ export function App() {
           localizacao={local}
           onAbrirConta={abrirConta}
           carregando={dados.carregando && dados.eventos.length === 0}
-          exemplo={dados.origem === "exemplo"}
+          semServidor={semServidor}
         />
       </div>
       {contaEl}
@@ -589,7 +591,7 @@ export function App() {
             agora={dados.agora}
             selecionadoId={selecionadoId}
             carregando={dados.carregando}
-            exemplo={dados.origem === "exemplo"}
+            semServidor={semServidor}
             onVerNoMapa={verNoMapa}
             onAbrirFeed={() => trocarAba("feed")}
           />
@@ -614,8 +616,8 @@ export function App() {
             </button>
           </div>
           <p className="mapa-resumo" role="status">
-            {dados.carregando && dados.eventos.length === 0 ? "Carregando as ocorrências…" : resumo}
-            {dados.origem === "exemplo" && !dados.carregando ? " · avisos de exemplo" : ""}
+            {dados.carregando && dados.eventos.length === 0 ? "Carregando as ocorrências…" : semServidor && eventosFiltrados.length === 0 ? SEM_DADOS_DE_AGORA : resumo}
+            {semServidor && !dados.carregando && eventosFiltrados.length > 0 ? ` · ${semServidor}` : ""}
           </p>
           {aviso && (
             <p className="mapa-aviso" role="alert">
@@ -640,6 +642,7 @@ export function App() {
 
           {!reportar.escolhendoLocal && painelRota && (
             <PainelRota
+              avisoSemServidor={avisoServidor}
               eventos={dados.eventos}
               agora={dados.agora}
               modo={modo}
@@ -691,6 +694,7 @@ export function App() {
               }
             }}
             origem={dados.origem}
+            recebidaEm={dados.recebidaEm}
             carregando={dados.carregando}
             tempoReal={dados.tempoReal}
             onTentarDeNovo={() => void dados.recarregar()}
@@ -719,7 +723,12 @@ export function App() {
           className={`painel-assistente painel-troca${filtros.aba === "assistente" ? " painel-troca--ativo" : ""}`}
         >
           <div className="cel-embutido">
-            <Assistente eventos={dados.eventos} agora={dados.agora} onAbrir={verNoMapa} />
+            <Assistente
+              eventos={dados.eventos}
+              agora={dados.agora}
+              onAbrir={verNoMapa}
+              avisoSemServidor={avisoServidor}
+            />
           </div>
         </section>
       </main>

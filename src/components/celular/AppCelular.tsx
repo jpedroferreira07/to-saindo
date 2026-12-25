@@ -19,6 +19,7 @@ import { useTema } from "@/lib/tema";
 import { useRecalcularAoSair, useTrechoDaRota } from "@/lib/useRotaAoVivo";
 import { useAvisosPerto, type AvisoNaTela } from "@/lib/useAvisosPerto";
 import { useCidade } from "@/lib/useCidade";
+import { avisoSemServidor, SEM_DADOS_DE_AGORA, seloSemServidor } from "@/lib/ultima-lista";
 import { useOcorrencias } from "@/lib/useOcorrencias";
 import { Icone } from "../icones";
 import { Abertura } from "./Abertura";
@@ -137,7 +138,8 @@ export function AppCelular() {
 
   function abrirFeed() {
     setAba("feed");
-    setVistos(new Set(dados.eventos.map((e) => e.id)));
+    // Sem nada na tela não há leitura para proteger: o que chegar (a carga ou a volta da conexão) aparece direto.
+    setVistos(dados.eventos.length > 0 ? new Set(dados.eventos.map((e) => e.id)) : null);
   }
 
   function mostrarNovos() {
@@ -250,14 +252,14 @@ export function AppCelular() {
     if (p) setLocalReporte(p);
   }
 
-  function reportePublicado(e: Evento, origem: "servidor" | "exemplo") {
-    if (origem === "exemplo") dados.adicionarLocal(e);
-    else void dados.recarregar();
+  function reportePublicado() {
+    void dados.recarregar();
     setLocalReporte(null);
   }
 
   const resumo = `${noMapa.length} ${noMapa.length === 1 ? "ocorrência ativa" : "ocorrências ativas"}${bairroAtual && bairroAtual.nome !== cidadeAtual.nome ? ` em ${bairroAtual.nome}, ${cidadeAtual.nome}` : ` em ${cidadeAtual.nome}`}`;
-  const semServidor = dados.origem === "exemplo" && !dados.carregando;
+  const semServidor = dados.origem === "sem-servidor" && !dados.carregando;
+  const avisoServidor = semServidor ? avisoSemServidor(dados.recebidaEm, dados.agora) : null;
 
   const botaoReportar = (
     <button type="button" className="cel-fab" onClick={abrirReporte}>
@@ -438,11 +440,13 @@ export function AppCelular() {
                 <p className="cel-resumo" role="status">
                   {dados.carregando && dados.eventos.length === 0 ? (
                     "Carregando as ocorrências…"
+                  ) : semServidor && noMapa.length === 0 ? (
+                    SEM_DADOS_DE_AGORA
                   ) : (
                     <>
                       <strong className="cel-numero">{noMapa.length}</strong>
                       <span className="cel-resumo__texto">{resumo.replace(/^\d+ /, "")}</span>
-                      {semServidor && <span className="cel-selo cel-selo--exemplo">exemplo</span>}
+                      {semServidor && <span className="cel-selo cel-selo--exemplo">{seloSemServidor(dados.recebidaEm)}</span>}
                     </>
                   )}
                 </p>
@@ -497,7 +501,7 @@ export function AppCelular() {
         )}
 
         {folha === "rota" && (
-          <ComoChegar eventos={dados.eventos} rota={rota} onRota={setRota} pegarLocalizacao={pegarLocalizacao} onAbrir={(e) => setDetalheId(e.id)} onFechar={() => setFolha(null)} onIniciar={iniciarGuia} />
+          <ComoChegar avisoSemServidor={avisoServidor} eventos={dados.eventos} rota={rota} onRota={setRota} pegarLocalizacao={pegarLocalizacao} onAbrir={(e) => setDetalheId(e.id)} onFechar={() => setFolha(null)} onIniciar={iniciarGuia} />
         )}
       </section>
 
@@ -531,7 +535,7 @@ export function AppCelular() {
           )}
           {semServidor && (
             <p className="cel-faixa" role="status">
-              Sem conexão com o servidor: mostrando avisos de exemplo.{" "}
+              {avisoSemServidor(dados.recebidaEm, dados.agora)}{" "}
               <button type="button" className="cel-link" onClick={() => void dados.recarregar()}>
                 Tentar de novo
               </button>
@@ -552,20 +556,28 @@ export function AppCelular() {
           ) : listaVisivel.length === 0 ? (
             <div className="cel-estado">
               <span className="cel-estado__icone">
-                <Icone id="conf-oficial" />
+                <Icone id={semServidor ? "conf-relato" : "conf-oficial"} />
               </span>
-              <h2 className="cel-subtitulo">Nenhuma ocorrência ativa {bairroAtual ? `em ${bairroAtual.nome}` : `em ${cidadeAtual.nome}`} agora.</h2>
-              <p className="cel-apoio">Quando algo for registrado, aparece aqui com fonte e horário.</p>
-              <button
-                type="button"
-                className="cel-botao cel-botao--secundario"
-                onClick={() => {
-                  setTipos([]);
-                  escolherLocalDoFiltro(cidade, null);
-                }}
-              >
-                Ver a cidade toda
-              </button>
+              <h2 className="cel-subtitulo">
+                {semServidor ? "Sem lista para mostrar aqui." : `Nenhuma ocorrência ativa em ${bairroAtual ? bairroAtual.nome : cidadeAtual.nome} agora.`}
+              </h2>
+              <p className="cel-apoio">
+                {semServidor
+                  ? "Estamos sem conexão com o servidor. Isso não quer dizer que nada esteja acontecendo."
+                  : "Quando algo for registrado, aparece aqui com fonte e horário."}
+              </p>
+              {(!semServidor || dados.eventos.length > 0) && (
+                <button
+                  type="button"
+                  className="cel-botao cel-botao--secundario"
+                  onClick={() => {
+                    setTipos([]);
+                    escolherLocalDoFiltro(cidade, null);
+                  }}
+                >
+                  Ver a cidade toda
+                </button>
+              )}
             </div>
           ) : (
             <ul className="cel-cartoes">
@@ -586,7 +598,12 @@ export function AppCelular() {
 
       {/* ---------- Assistente ---------- */}
       <section className="cel-aba" hidden={aba !== "assistente"} aria-label="Assistente">
-        <Assistente eventos={dados.eventos} agora={dados.agora} onAbrir={(e) => setDetalheId(e.id)} />
+        <Assistente
+          eventos={dados.eventos}
+          agora={dados.agora}
+          onAbrir={(e) => setDetalheId(e.id)}
+          avisoSemServidor={avisoServidor}
+        />
       </section>
 
       <nav className="cel-abas" aria-label="Seções do app">

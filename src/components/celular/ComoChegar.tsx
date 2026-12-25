@@ -11,6 +11,8 @@ import { Busca } from "./Busca";
 import { IconeDoTipo, Selo } from "./Cartao";
 
 interface Props {
+  /** Sem servidor: de quando é a lista usada no trajeto. Sem isto, "nada no caminho" pareceria informação de agora. */
+  avisoSemServidor: string | null;
   eventos: readonly Evento[];
   rota: Rota | null;
   onRota: (r: Rota | null) => void;
@@ -41,7 +43,7 @@ function duracao(s: number): string {
 }
 
 /** Como chegar: origem, destino e meio; rota pelas ruas no mapa, tempo sem trânsito e as ocorrências a até ~500 m do caminho. */
-export function ComoChegar({ eventos, rota, onRota, pegarLocalizacao, onAbrir, onFechar, onIniciar }: Props) {
+export function ComoChegar({ avisoSemServidor, eventos, rota, onRota, pegarLocalizacao, onAbrir, onFechar, onIniciar }: Props) {
   const [origem, setOrigem] = useState<Ponto | null>(null);
   const [destino, setDestino] = useState<Ponto | null>(null);
   const [modo, setModo] = useState<ModoRota>("carro");
@@ -220,8 +222,9 @@ export function ComoChegar({ eventos, rota, onRota, pegarLocalizacao, onAbrir, o
           <button type="button" className="cel-link cel-ver-mapa" onClick={() => setRecolhida(true)}>
             Ver o trajeto no mapa
           </button>
+          {avisoSemServidor && <p className="cel-apoio">{avisoSemServidor}</p>}
           {n === 0 ? (
-            <p className="cel-apoio">Nada registrado a até 500 m do caminho agora.</p>
+            <p className="cel-apoio">{avisoSemServidor ? "Isso não quer dizer que o caminho esteja livre." : "Nada registrado a até 500 m do caminho agora."}</p>
           ) : (
             <ul className="cel-lista-rota">
               {rota.ocorrencias.map((e) => (

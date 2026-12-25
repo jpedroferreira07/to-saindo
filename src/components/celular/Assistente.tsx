@@ -11,6 +11,8 @@ interface Mensagem extends Resposta {
   autor: "pessoa" | "assistente";
   /** Veio da resposta local (o PiAgent não respondeu a tempo). */
   local?: boolean;
+  /** A resposta saiu sem conexão com o servidor. */
+  aviso?: string | null;
 }
 
 const ESPERA_MAX_MS = 30_000;
@@ -47,6 +49,8 @@ interface Props {
   eventos: readonly Evento[];
   agora: Date | null;
   onAbrir: (e: Evento) => void;
+  /** Sem servidor: de quando é a lista usada nas respostas. Sem isto, "nenhuma ocorrência" pareceria informação de agora. */
+  avisoSemServidor: string | null;
 }
 
 const BOAS_VINDAS: Mensagem = {
@@ -56,7 +60,7 @@ const BOAS_VINDAS: Mensagem = {
 };
 
 /** Aba Assistente: conversa que responde sobre o app e sobre as ocorrências do feed (tudo no aparelho). */
-export function Assistente({ eventos, agora, onAbrir }: Props) {
+export function Assistente({ eventos, agora, onAbrir, avisoSemServidor }: Props) {
   const [mensagens, setMensagens] = useState<Mensagem[]>([BOAS_VINDAS]);
   const [texto, setTexto] = useState("");
   const [pensando, setPensando] = useState(false);
@@ -80,7 +84,7 @@ export function Assistente({ eventos, agora, onAbrir }: Props) {
       const msg: Mensagem = doAgente
         ? // Resposta do PiAgent; os atalhos para as ocorrências citadas vêm da busca local no feed.
           { id: seq.current++, autor: "assistente", texto: doAgente, eventos: local.eventos }
-        : { id: seq.current++, autor: "assistente", ...local, local: true };
+        : { id: seq.current++, autor: "assistente", ...local, local: true, aviso: avisoSemServidor };
       setMensagens((m) => [...m, msg]);
       setPensando(false);
     })();
@@ -110,6 +114,7 @@ export function Assistente({ eventos, agora, onAbrir }: Props) {
         {mensagens.map((m) => (
           <div key={m.id} className={`cel-msg cel-msg--${m.autor}`}>
             <p className="cel-msg__texto">{m.texto}</p>
+            {m.aviso && <p className="cel-msg__nota">{m.aviso}</p>}
             {m.local && <p className="cel-msg__nota">Resposta automática: o assistente com IA não respondeu a tempo.</p>}
             {m.eventos && m.eventos.length > 0 && (
               <ul className="cel-msg__eventos">

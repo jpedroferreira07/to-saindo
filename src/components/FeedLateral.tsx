@@ -11,13 +11,14 @@ interface Props {
   agora: Date | null;
   selecionadoId: string | null;
   carregando: boolean;
-  exemplo: boolean;
+  /** Sem servidor: texto curto que acompanha a contagem (de quando é a lista). */
+  semServidor: string | null;
   onVerNoMapa: (evento: Evento) => void;
   onAbrirFeed: () => void;
 }
 
 /** Feed ao lado do mapa (telas largas): as mesmas ocorrências do mapa, mais novas primeiro. */
-export function FeedLateral({ eventos, agora, selecionadoId, carregando, exemplo, onVerNoMapa, onAbrirFeed }: Props) {
+export function FeedLateral({ eventos, agora, selecionadoId, carregando, semServidor, onVerNoMapa, onAbrirFeed }: Props) {
   const lista = useMemo(() => maisNovosPrimeiro(eventos), [eventos]);
   const refs = useRef(new Map<string, HTMLLIElement>());
 
@@ -32,7 +33,7 @@ export function FeedLateral({ eventos, agora, selecionadoId, carregando, exemplo
         <div>
           <h2 className="mapa-lateral__titulo">Feed ao vivo</h2>
           <p className="mapa-lateral__resumo" role="status">
-            {carregando && lista.length === 0 ? "Carregando…" : `${lista.length} ${lista.length === 1 ? "ocorrência" : "ocorrências"}${exemplo ? " · exemplos" : ""}`}
+            {carregando && lista.length === 0 ? "Carregando…" : semServidor && lista.length === 0 ? semServidor : `${lista.length} ${lista.length === 1 ? "ocorrência" : "ocorrências"}${semServidor ? ` · ${semServidor}` : ""}`}
           </p>
         </div>
         <button type="button" className="botao botao--escuro botao--pequeno" onClick={onAbrirFeed}>
@@ -41,7 +42,9 @@ export function FeedLateral({ eventos, agora, selecionadoId, carregando, exemplo
         </button>
       </div>
       {lista.length === 0 && !carregando ? (
-        <p className="apoio mapa-lateral__vazio">Nenhuma ocorrência ativa com os filtros de agora.</p>
+        <p className="apoio mapa-lateral__vazio">
+          {semServidor ? "Sem conexão com o servidor. Isso não quer dizer que nada esteja acontecendo." : "Nenhuma ocorrência ativa com os filtros de agora."}
+        </p>
       ) : (
         <ul className="mapa-lateral__lista">
           {lista.map((e) => (

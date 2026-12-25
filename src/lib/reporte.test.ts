@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { enviarReporte, tituloDoReporte } from "./api";
 import { descricaoDoLocal } from "./useEnderecoDoPonto";
 
@@ -27,21 +27,26 @@ describe("descricaoDoLocal", () => {
   });
 });
 
-describe("enviarReporte (plano B, sem servidor)", () => {
-  it("guarda o texto como descrição, a rua no título e o bairro do endereço", async () => {
-    const r = await enviarReporte({
-      texto: "Buraco enorme na pista da direita",
-      tipo: "buraco",
-      lat: -22.9519,
-      lng: -43.1833,
-      dispositivo: "teste",
-      endereco: { rua: "Rua Voluntários da Pátria", bairro: "Botafogo" },
-    });
-    expect(r.origem).toBe("exemplo");
-    expect(r.dados.evento?.titulo).toBe("Buraco na Rua Voluntários da Pátria");
-    expect(r.dados.evento?.descricao).toBe("Buraco enorme na pista da direita");
-    expect(r.dados.evento?.bairro).toBe("Botafogo");
-    expect(r.dados.evento?.lat).toBe(-22.9519);
+describe("enviarReporte", () => {
+  const REPORTE = { texto: "Buraco enorme na pista da direita", tipo: "buraco", lat: -22.9519, lng: -43.1833, dispositivo: "teste" } as const;
+  const responder = (status: number, corpo: unknown) => vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(corpo), { status })));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("devolve a decisão e o protocolo quando o servidor confirma", async () => {
+    responder(200, { decisao: "publicar", protocolo: "6f1c1f0e-8d5c-4b8e-9b3b-2f1d3c4b5a69" });
+    await expect(enviarReporte(REPORTE)).resolves.toMatchObject({ decisao: "publicar", protocolo: "6f1c1f0e-8d5c-4b8e-9b3b-2f1d3c4b5a69" });
+  });
+
+  it("sem resposta do servidor, avisa que não foi enviado (nunca diz que publicou)", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new TypeError("falhou"))));
+    await expect(enviarReporte(REPORTE)).rejects.toThrow(/Não conseguimos enviar: o servidor não respondeu/);
+    responder(502, { erro: "Não foi possível registrar o reporte agora." });
+    await expect(enviarReporte(REPORTE)).rejects.toThrow(/Não conseguimos enviar: o servidor não respondeu/);
+  });
+
+  it("no limite de envios, mostra o motivo que o servidor deu", async () => {
+    responder(429, { erro: "Muitas tentativas seguidas. Tente de novo em instantes." });
+    await expect(enviarReporte(REPORTE)).rejects.toThrow("Muitas tentativas seguidas. Tente de novo em instantes.");
   });
 
   it("recusa ponto fora do estado antes de enviar", async () => {

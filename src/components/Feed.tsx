@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { OrigemDosDados } from "@/lib/api";
 import type { Evento } from "@/lib/eventos";
 import { bairroDoFiltro, cidadeDoFiltro, filtrarEventos, maisNovosPrimeiro, type Filtros } from "@/lib/filtros";
+import { avisoSemServidor } from "@/lib/ultima-lista";
 import { COR_CATEGORIA_CSS, LISTA_TIPOS, TIPOS, type EventoTipo } from "@/lib/tipos";
 import { CartaoOcorrencia } from "./CartaoOcorrencia";
 import { Icone } from "./icones";
@@ -15,6 +16,7 @@ interface Props {
   filtros: Pick<Filtros, "cidade" | "bairro" | "tipos">;
   onFiltros: (f: Partial<Pick<Filtros, "cidade" | "bairro" | "tipos">>) => void;
   origem: OrigemDosDados | null;
+  recebidaEm: Date | null;
   carregando: boolean;
   tempoReal: boolean;
   onTentarDeNovo: () => void;
@@ -22,14 +24,15 @@ interface Props {
 }
 
 /** Feed de alertas em texto: o mais novo primeiro. É também a alternativa acessível ao mapa. */
-export function Feed({ eventos, agora, filtros, onFiltros, origem, carregando, tempoReal, onTentarDeNovo, onVerNoMapa }: Props) {
+export function Feed({ eventos, agora, filtros, onFiltros, origem, recebidaEm, carregando, tempoReal, onTentarDeNovo, onVerNoMapa }: Props) {
   const filtrados = maisNovosPrimeiro(filtrarEventos(eventos, filtros));
 
   // "N novos alertas": a lista que a pessoa está lendo não pula quando chegam itens; ela decide quando atualizar.
   const chave = `${filtros.cidade ?? ""}|${filtros.bairro ?? ""}|${filtros.tipos.join(",")}`;
   const [lida, setLida] = useState<{ chave: string; ids: Set<string> } | null>(null);
   let base = lida;
-  if ((!base || base.chave !== chave) && !carregando) {
+  // Com a lista vazia não há leitura para proteger: o que chegar (por exemplo, na volta da conexão) aparece direto.
+  if ((!base || base.chave !== chave || (base.ids.size === 0 && filtrados.length > 0)) && !carregando) {
     base = { chave, ids: new Set(filtrados.map((e) => e.id)) };
     setLida(base);
   }
@@ -39,6 +42,7 @@ export function Feed({ eventos, agora, filtros, onFiltros, origem, carregando, t
   const cidade = cidadeDoFiltro(filtros.cidade);
   const bairro = bairroDoFiltro(filtros.cidade, filtros.bairro, eventos);
   const onde = bairro && bairro.nome !== cidade.nome ? `${bairro.nome}, ${cidade.nome}` : cidade.nome;
+  const semServidor = origem === "sem-servidor";
   const temExemplo = visiveis.some((e) => e.exemplo);
 
   function alternarTipo(tipo: EventoTipo) {
@@ -76,9 +80,9 @@ export function Feed({ eventos, agora, filtros, onFiltros, origem, carregando, t
       </div>
 
       <p className="feed__estado" role="status">
-        {origem === "exemplo" && !carregando && (
+        {semServidor && !carregando && (
           <span>
-            Sem conexão com o servidor: mostrando <strong>avisos de exemplo</strong>.{" "}
+            {avisoSemServidor(recebidaEm, agora)}{" "}
             <button type="button" className="link-botao" onClick={onTentarDeNovo}>
               Tentar de novo
             </button>
@@ -108,7 +112,9 @@ export function Feed({ eventos, agora, filtros, onFiltros, origem, carregando, t
         <p className="apoio">Carregando as ocorrências…</p>
       ) : visiveis.length === 0 ? (
         <p className="apoio feed__vazio">
-          Nenhuma ocorrência ativa em {onde} agora. Sem dados, a gente não inventa.
+          {semServidor
+            ? "Sem lista para mostrar aqui. Isso não quer dizer que nada esteja acontecendo."
+            : `Nenhuma ocorrência ativa em ${onde} agora. Sem dados, a gente não inventa.`}
         </p>
       ) : (
         <ul className="lista-cartoes">
