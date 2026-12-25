@@ -33,7 +33,7 @@ Um app web (instalável no celular como PWA) com:
 4. **Seu trajeto de hoje:** a pessoa cria uma conta e cadastra rotas padrão (ex.: Casa → Trabalho, chegar às 8h, de segunda a sexta). Antes do horário, o **agente de rotas** analisa o caminho, compara alternativas e manda uma **notificação push** com a hora de sair, o caminho e o porquê.
 5. **Assistente:** uma aba em que a pessoa pergunta ("como está a Tijuca agora?") e o **agente assistente** responde só com as ocorrências do feed, citando fonte e horário.
 
-Regras que valem em tudo: toda ocorrência mostra fonte, horário e confiança (Oficial, Confirmado, Não confirmado ou Exemplo); ocorrências expiram (trânsito 2 h, tiroteio 3 h, chuva 6 h, árvore 24 h, luz e buraco 72 h); o app nunca rotula bairro ou comunidade como "perigoso", fala do evento, do local e do horário.
+Regras que valem em tudo: toda ocorrência mostra fonte, horário e confiança (Oficial, Confirmado, Não confirmado ou Exemplo); ocorrências expiram (trânsito 2 h, tiroteio 3 h, chuva 6 h, árvore 24 h, luz e buraco 72 h; vindas de notícia, tiroteio, assalto e acidente duram 6 h, trânsito e alagamento 12 h); o app nunca rotula bairro ou comunidade como "perigoso", fala do evento, do local e do horário.
 
 ## Como testar (para o jurado)
 
@@ -166,7 +166,7 @@ npm test
 npm run build
 ```
 
-Sem Supabase configurado, o app mostra ocorrências de exemplo, sempre marcadas como "Exemplo" na tela.
+Sem Supabase configurado, ou com o servidor fora do ar, o app diz que está sem conexão e mostra a última lista real guardada no aparelho, com a hora dela. Ocorrência fictícia nunca aparece no lugar de dado real.
 
 ## Estrutura
 

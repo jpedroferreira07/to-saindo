@@ -375,7 +375,7 @@ Registro do que o front ganhou depois da versão 3.1 e de como as ideias do back
 ### 15.2 Como a parte do back entrou no visual novo
 - **Perto de mim** (`useMinhaRegiao`): é a mesma localização em tempo real em três lugares: a faixa do app, o filtro do mapa e do feed, e o **"Para você"** da tela inicial (que lista as ocorrências a até 5 km, com a distância). A permissão só é pedida quando a pessoa clica.
 - **Conta** (login, perfil e rotas padrão): ícone de pessoa no menu da tela inicial e no topo do app; o painel carrega sob demanda.
-- **Dados reais**: o front lê `/api/ocorrencias`; sem Supabase configurado, cai nos avisos de exemplo, marcados como exemplo na tela.
+- **Dados reais**: o front lê `/api/ocorrencias`; sem Supabase ou sem servidor, mostra a última lista real guardada no aparelho, com a hora, ou diz que está sem conexão.
 
 ### 15.3 Cores e acessibilidade
 Clima azul-céu `#38bdf8`, segurança azul-royal `#6f7bff`, mobilidade verde `#3dbe63`, zeladoria laranja `#ff8a3d`, geral amarelo `#ffe14d` e rota magenta `#ff2bd6`, todas com contraste de pelo menos 4,5:1 sobre `#101215`. O tipo e a confiança nunca dependem só da cor (ícone e rótulo sempre). Animações respeitam `prefers-reduced-motion`.
