@@ -141,7 +141,7 @@ export function ComoChegar({ avisoSemServidor, eventos, rota, onRota, pegarLocal
             Iniciar
           </button>
           <button type="button" className="cel-pilula" onClick={() => setRecolhida(false)}>
-            {n === 0 ? "Nada no caminho" : `${n} ${n === 1 ? "ocorrência" : "ocorrências"} no caminho`}
+            {n === 0 ? (avisoSemServidor ? "Sem dados do caminho" : "Nada no caminho") : `${n} ${n === 1 ? "ocorrência" : "ocorrências"} no caminho`}
           </button>
           <button type="button" className="cel-pilula" onClick={() => setRecolhida(false)}>
             Alterar

@@ -110,7 +110,7 @@ export function PainelRota({ avisoSemServidor, eventos, agora, modo, onModo, onR
               <strong>{formatarDuracao(rota.duracaoS)}</strong> · {(rota.distanciaM / 1000).toFixed(1).replace(".", ",")} km
             </p>
             <p className="nota">
-              {n === 0 ? "Nada registrado no caminho" : `${n} ${n === 1 ? "ocorrência" : "ocorrências"} no caminho`}
+              {n === 0 ? (avisoSemServidor ? "Sem dados do caminho" : "Nada registrado no caminho") : `${n} ${n === 1 ? "ocorrência" : "ocorrências"} no caminho`}
             </p>
           </div>
           <button type="button" className="botao-icone" onClick={onFechar} aria-label="Fechar o painel de rota">
