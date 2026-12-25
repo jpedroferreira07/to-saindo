@@ -2545,6 +2545,78 @@ textarea {
   color: var(--texto-suave);
 }
 
+/* ---- Aviso da cidade: estágio e calor da capital (COR). Faixa no computador, cartão no celular ---- */
+.cidade-aviso {
+  flex: none;
+  font: var(--texto-apoio);
+  color: var(--cor-texto);
+  background: var(--cor-superficie);
+}
+.cidade-aviso--faixa {
+  border-bottom: 1px solid var(--cor-borda);
+}
+.cidade-aviso--cartao {
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-campo);
+  box-shadow: var(--sombra-busca);
+}
+.cidade-aviso summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 14px;
+  cursor: pointer;
+  list-style: none;
+}
+.cidade-aviso summary::-webkit-details-marker {
+  display: none;
+}
+.cidade-aviso summary:focus-visible {
+  outline: 2px solid var(--cor-marca);
+  outline-offset: -2px;
+  border-radius: inherit;
+}
+/* Mesmas bordas do cabeçalho (.cab) */
+.cidade-aviso--faixa summary,
+.cidade-aviso--faixa .cidade-aviso__corpo {
+  padding-inline: max(clamp(16px, 4vw, 40px), calc((100% - 1240px) / 2 + clamp(16px, 4vw, 40px)));
+}
+.cidade-aviso summary > svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  color: var(--cat-mobilidade);
+}
+.cidade-aviso__resumo {
+  flex: 1;
+  min-width: 0;
+}
+.cidade-aviso__abrir {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-right: 4px;
+  border: solid var(--cor-texto-apoio);
+  border-width: 0 2px 2px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+.cidade-aviso[open] .cidade-aviso__abrir {
+  transform: translateY(2px) rotate(225deg);
+}
+.cidade-aviso__corpo {
+  display: grid;
+  gap: 8px;
+  padding: 0 14px 12px;
+}
+.cidade-aviso__corpo p {
+  margin: 0;
+  color: var(--cor-texto-apoio);
+}
+.cidade-aviso__corpo strong {
+  color: var(--cor-texto);
+}
+
 /* ---- Conta: entrar, cadastro e rotas padrão ---- */
 .dialogo h3 {
   margin: 16px 0 6px;

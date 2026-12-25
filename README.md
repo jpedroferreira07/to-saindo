@@ -27,7 +27,7 @@ Mapa colaborativo do estado do Rio de Janeiro (capital, Baixada, Niterói, inter
 
 Um app web (instalável no celular como PWA) com:
 
-1. **Mapa e Feed** com as ocorrências ativas do estado do Rio de Janeiro, vindas de fontes oficiais (Alerta Rio na capital, Cemaden nas outras cidades), de dados reconhecidos (Fogo Cruzado), de jornais de todo o estado e de reportes das pessoas. Filtro por cidade (os 92 municípios), por bairro, por tipo e "perto de mim".
+1. **Mapa e Feed** com as ocorrências ativas do estado do Rio de Janeiro, vindas de fontes oficiais (Alerta Rio na capital, Cemaden nas outras cidades, avisos do INMET, risco por município do Cemaden-RJ e interdições do Centro de Operações Rio), de dados reconhecidos (Fogo Cruzado), de jornais de todo o estado e de reportes das pessoas. Filtro por cidade (os 92 municípios), por bairro, por tipo e "perto de mim".
 2. **Reportar:** qualquer pessoa marca no mapa o que viu. O reporte entra como "não confirmado" e o **agente de triagem** classifica, reescreve sem dados pessoais e decide publicar ou recusar.
 3. **Como chegar:** rota de A até B pelas ruas, com as ocorrências a até 500 m do caminho.
 4. **Seu trajeto de hoje:** a pessoa cria uma conta e cadastra rotas padrão (ex.: Casa → Trabalho, chegar às 8h, de segunda a sexta). Antes do horário, o **agente de rotas** analisa o caminho, compara alternativas e manda uma **notificação push** com a hora de sair, o caminho e o porquê.
@@ -128,7 +128,7 @@ Cada integrante trabalhou com um assistente de código (Claude Code) na sua part
 
 **Bibliotecas e serviços:** Next.js, React, MapLibre GL, OpenFreeMap (estilo do mapa, © OpenStreetMap contributors), Supabase, `@earendil-works/pi-coding-agent` (SDK do pi), Claude (Anthropic), `typebox`, `zod`, `web-push`, `gsap`, `qrcode`, Vitest, ESLint, Remotion (vídeo da demo).
 
-**Dados e APIs públicas:** Alerta Rio (chuva na capital, `Chuvas.xml`), Cemaden (chuva nas outras cidades, estações pluviométricas do estado), Fogo Cruzado (API v2, com conta, estado inteiro), RSS de jornais regionais (O São Gonçalo, O Fluminense, Enfoco, G1 Região Serrana e Região dos Lagos, Tribuna de Petrópolis, RC24h, Diário do Vale, Terceira Via), buscas do Google Notícias por região e Agência Brasil, IBGE (municípios e malha), OpenRouteService (rotas), Nominatim/OpenStreetMap (endereços), ViaCEP (CEP), Data.Rio (bairros).
+**Dados e APIs públicas:** Alerta Rio (chuva na capital, `Chuvas.xml`), Cemaden (chuva nas outras cidades, estações pluviométricas do estado), INMET (avisos meteorológicos), Cemaden-RJ/Defesa Civil (risco de deslizamento e hidrológico por município), Centro de Operações Rio (interdições, estágio e nível de calor da capital), Fogo Cruzado (API v2, com conta, estado inteiro), RSS de jornais regionais (O São Gonçalo, O Fluminense, Enfoco, G1 Região Serrana e Região dos Lagos, Tribuna de Petrópolis, RC24h, Diário do Vale, Terceira Via), buscas do Google Notícias por região e Agência Brasil, IBGE (municípios e malha), OpenRouteService (rotas), Nominatim/OpenStreetMap (endereços), ViaCEP (CEP), Data.Rio (bairros).
 
 **Preparado antes do evento, sem código:** ideia, pesquisa e teste das fontes de dados, direção visual e escolha dos sons de transporte (arquivos com licença livre em `public/sons/`). Todo o código, os prompts e as migrações do banco foram feitos em 28/11.
 
@@ -199,4 +199,4 @@ Em pouco mais de 1 minuto, com narração e legenda, o vídeo mostra como uma pe
 
 ## Atribuições
 
-Mapa © OpenStreetMap contributors, estilo OpenFreeMap. Dados de chuva: Alerta Rio (Prefeitura do Rio) e Cemaden. Dados de tiroteios: Instituto Fogo Cruzado. Sons de transporte com licença livre em `public/sons/`.
+Mapa © OpenStreetMap contributors, estilo OpenFreeMap. Dados de chuva: Alerta Rio (Prefeitura do Rio) e Cemaden. Avisos de tempo: INMET. Risco por município: Cemaden-RJ (Defesa Civil do Estado). Interdições, estágio e calor: Centro de Operações Rio (COR). Dados de tiroteios: Instituto Fogo Cruzado. Sons de transporte com licença livre em `public/sons/`.

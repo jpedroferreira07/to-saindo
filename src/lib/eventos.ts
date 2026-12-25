@@ -61,8 +61,17 @@ export function horaDoRio(iso: string): string {
   return `${h}h${m}`;
 }
 
-/** "há 5 min", "há 2 h", "há 3 dias". Datas no futuro ou inválidas viram "agora há pouco". */
+/** Diferença de relógio entre a fonte e o aparelho; mais que isto no futuro é algo programado (interdição, aviso de tempo). */
+const FOLGA_DO_RELOGIO_MS = 5 * 60_000;
+
+/** Ainda vai começar? */
+function vaiComecar(iso: string, agora: Date): boolean {
+  return Date.parse(iso) - agora.getTime() > FOLGA_DO_RELOGIO_MS;
+}
+
+/** "há 5 min", "há 2 h", "há 3 dias"; o que ainda vai começar vira "começa às 23h30". Datas inválidas viram "agora há pouco". */
 export function haQuanto(iso: string, agora: Date): string {
+  if (vaiComecar(iso, agora)) return `começa às ${horaDoRio(iso)}`;
   const ms = agora.getTime() - Date.parse(iso);
   if (!Number.isFinite(ms) || ms < 60_000) return "agora há pouco";
   const min = Math.floor(ms / 60_000);
@@ -71,6 +80,12 @@ export function haQuanto(iso: string, agora: Date): string {
   if (h < 24) return `há ${h} h`;
   const d = Math.floor(h / 24);
   return d === 1 ? "há 1 dia" : `há ${d} dias`;
+}
+
+/** Linha de tempo dos cartões: "há 5 min · registrado às 22h10", ou só "começa às 23h30" para o que ainda não começou. */
+export function quandoFoi(iso: string, agora: Date | null): string {
+  if (!agora) return `registrado às ${horaDoRio(iso)}`;
+  return vaiComecar(iso, agora) ? haQuanto(iso, agora) : `${haQuanto(iso, agora)} · registrado às ${horaDoRio(iso)}`;
 }
 
 type Molde = Pick<Evento, "tipo" | "titulo" | "bairro" | "lat" | "lng" | "fonte" | "confianca" | "severidade" | "origem"> & {

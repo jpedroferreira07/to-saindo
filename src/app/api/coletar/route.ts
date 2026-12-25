@@ -2,7 +2,9 @@ import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { coletarAlertaRio } from "@/lib/coletores/alertario";
 import { coletarCemaden } from "@/lib/coletores/cemaden";
+import { coletarCemadenRj } from "@/lib/coletores/cemaden-rj";
 import type { Coleta } from "@/lib/coletores/comum";
+import { coletarInterdicoes } from "@/lib/coletores/cor";
 import { coletarFogoCruzado } from "@/lib/coletores/fogocruzado";
 import { coletarInmet } from "@/lib/coletores/inmet";
 import { coletarNoticias } from "@/lib/coletores/noticias";
@@ -53,6 +55,8 @@ async function coletar(request: Request) {
     { fonte: "Fogo Cruzado", rodar: () => coletarFogoCruzado(agora, email && senha ? { email, senha } : null) },
     { fonte: "Cemaden", rodar: () => coletarCemaden(agora) },
     { fonte: "INMET", rodar: () => coletarInmet(agora) },
+    { fonte: "Cemaden-RJ", rodar: () => coletarCemadenRj(agora) },
+    { fonte: "COR Rio", rodar: () => coletarInterdicoes(agora) },
     { fonte: "Notícias", rodar: () => coletarNoticias(agora) },
   ];
 

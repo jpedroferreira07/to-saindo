@@ -5,7 +5,7 @@ import { useState } from "react";
 import { enviarReporte } from "@/lib/api";
 import { obterDispositivo } from "@/lib/dispositivo";
 import type { Evento } from "@/lib/eventos";
-import { haQuanto, horaDoRio } from "@/lib/eventos";
+import { horaDoRio, quandoFoi } from "@/lib/eventos";
 import { ROTULO_CATEGORIA, TIPOS } from "@/lib/tipos";
 import { Icone } from "../icones";
 import { IconeDoTipo, Selo, SeloExemplo } from "./Cartao";
@@ -71,8 +71,7 @@ export function Detalhe({ evento, agora, onVoltar, onVerNoMapa, onConfirmado }: 
         </div>
         <ul className="cel-info">
           <li>
-            <Icone id="pin" /> Registrado às {horaDoRio(evento.inicio)}
-            {agora ? ` · ${haQuanto(evento.inicio, agora)}` : ""}
+            <Icone id="pin" /> <span className="cel-inicial">{quandoFoi(evento.inicio, agora)}</span>
           </li>
           <li>
             <Icone id="local" /> {localDoEvento(evento)}

@@ -7,6 +7,7 @@ import { BAIRROS } from "@/lib/bairros";
 import type { Evento } from "@/lib/eventos";
 import { bairroDoFiltro, cidadeDoFiltro, filtrarEventos, maisNovosPrimeiro, slugDoBairro } from "@/lib/filtros";
 import { CAPITAL, type Municipio } from "@/lib/municipios";
+import { AvisoDaCidade } from "../AvisoDaCidade";
 import { SeletorCidade } from "../SeletorCidade";
 import { comprimentoKm, dentroDoRetanguloDoEstado, distanciaKm, type LatLng } from "@/lib/geo";
 import { contarPorTipo } from "@/lib/hexagonos";
@@ -17,6 +18,7 @@ import { useGuia } from "@/lib/useGuia";
 import { useTema } from "@/lib/tema";
 import { useRecalcularAoSair, useTrechoDaRota } from "@/lib/useRotaAoVivo";
 import { useAvisosPerto, type AvisoNaTela } from "@/lib/useAvisosPerto";
+import { useCidade } from "@/lib/useCidade";
 import { useOcorrencias } from "@/lib/useOcorrencias";
 import { Icone } from "../icones";
 import { Abertura } from "./Abertura";
@@ -107,6 +109,8 @@ export function AppCelular() {
   const porTipo = useMemo(() => contarPorTipo(noMapa).slice(0, 3), [noMapa]);
   const cidadeAtual = cidadeDoFiltro(cidade);
   const bairroAtual = bairroDoFiltro(cidade, bairro, dados.eventos);
+  // Estágio e calor valem só para a capital: em outra cidade o aviso não aparece nem é consultado.
+  const situacaoDaCidade = useCidade(cidadeAtual.ibge === CAPITAL.ibge);
   const selecionado = dados.eventos.find((e) => e.id === selecionadoId) ?? null;
   const detalhe = dados.eventos.find((e) => e.id === detalheId) ?? null;
   // Enquanto a pessoa arrasta o alfinete vale o centro do mapa; depois, o local já escolhido.
@@ -269,7 +273,7 @@ export function AppCelular() {
   );
 
   return (
-    <div className="cel" data-aba={aba}>
+    <div className="cel" data-aba={aba} data-aviso-cidade={situacaoDaCidade ? "" : undefined}>
       <Abertura />
 
       {/* ---------- Mapa ---------- */}
@@ -335,6 +339,7 @@ export function AppCelular() {
                 </svg>
               </button>
             </div>
+            <AvisoDaCidade situacao={situacaoDaCidade} variante="cartao" />
             <Instalar compacto />
             {aviso && (
               <div className="cel-aviso-card" role="alert">
@@ -517,6 +522,7 @@ export function AppCelular() {
           })}
         </fieldset>
         <div className="cel-lista" ref={lista}>
+          <AvisoDaCidade situacao={situacaoDaCidade} variante="cartao" />
           <Instalar />
           {novos > 0 && (
             <button type="button" className="cel-novos" onClick={mostrarNovos}>
@@ -571,7 +577,7 @@ export function AppCelular() {
             </ul>
           )}
           <p className="cel-creditos">
-            Fontes: Alerta Rio, Fogo Cruzado, notícias com link e reportes de usuários. Avisos marcados como “exemplo” são fictícios. Mapa: © OpenStreetMap, OpenFreeMap. Em
+            Fontes: Alerta Rio, Centro de Operações Rio (COR), Cemaden, Cemaden-RJ (Defesa Civil), INMET, Fogo Cruzado, notícias com link e reportes de usuários. Avisos marcados como “exemplo” são fictícios. Mapa: © OpenStreetMap, OpenFreeMap. Em
             risco real, ligue 190 (polícia) ou 193 (bombeiros).
           </p>
         </div>

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { normalizar, resolverBairro } from "./bairros";
 import { listarOcorrencias } from "./api";
 import { responder } from "./assistente";
-import { estaAtivo, eventosExemplo, horaDoRio, lerLinhaDoBanco, type Evento } from "./eventos";
+import { estaAtivo, eventosExemplo, haQuanto, horaDoRio, lerLinhaDoBanco, quandoFoi, type Evento } from "./eventos";
 import { FILTROS_PADRAO, bairrosDaCidade, cidadeInicial, localDoEvento, filtrarEventos, lerFiltros, maisNovosPrimeiro, paraQuery, slugDoBairro } from "./filtros";
 import { CAPITAL, municipioPorNome } from "./municipios";
 import { dentroDoRetanguloDoEstado, distanciaAoSegmentoKm, distanciaKm } from "./geo";
@@ -18,6 +18,16 @@ import { ocorrenciasNoCaminho } from "./trajeto";
 const AGORA = new Date("2026-11-28T09:30:00Z");
 
 describe("eventos", () => {
+  it("diz quando começa o que ainda não começou, sem confundir com diferença de relógio", () => {
+    const agora = new Date("2026-12-23T01:00:00Z"); // 22h no Rio
+    expect(haQuanto("2026-12-23T02:30:00Z", agora)).toBe("começa às 23h30");
+    expect(quandoFoi("2026-12-23T02:30:00Z", agora)).toBe("começa às 23h30");
+    expect(haQuanto("2026-12-23T01:03:00Z", agora)).toBe("agora há pouco");
+    expect(quandoFoi("2026-12-23T00:55:00Z", agora)).toBe("há 5 min · registrado às 21h55");
+    expect(quandoFoi("2026-12-23T00:55:00Z", null)).toBe("registrado às 21h55");
+    expect(haQuanto("data ruim", agora)).toBe("agora há pouco");
+  });
+
   it("marca todos os exemplos como fictícios e ativos", () => {
     const lista = eventosExemplo(AGORA);
     expect(lista.length).toBeGreaterThan(10);

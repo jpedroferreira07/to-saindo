@@ -96,12 +96,12 @@ const SOBRE_APP: ReadonlyArray<{ padrao: RegExp; texto: string }> = [
   {
     padrao: /\b(selo|selos|oficial|confirmad|nao confirmad|confianca|tracejad|confiavel)\b/,
     texto:
-      "Cada ocorrência tem um selo de confiança:\n• Oficial: veio de órgão público (Alerta Rio).\n• Confirmado: veio de notícia ou foi confirmado por outras pessoas.\n• Não confirmado (borda tracejada): reporte de um usuário, ainda sem confirmação.\n• Exemplo: aviso fictício, só para demonstração.",
+      "Cada ocorrência tem um selo de confiança:\n• Oficial: veio de órgão público (ex.: Alerta Rio, Centro de Operações, Defesa Civil).\n• Confirmado: veio de notícia ou foi confirmado por outras pessoas.\n• Não confirmado (borda tracejada): reporte de um usuário, ainda sem confirmação.\n• Exemplo: aviso fictício, só para demonstração.",
   },
   {
     padrao: /\b(fonte|fontes|de onde|origem|dados)\b/,
     texto:
-      "As ocorrências vêm do Alerta Rio e do Cemaden (chuva), do Fogo Cruzado (tiroteios), de notícias de jornais do estado com link e de reportes de quem usa o app. Toda ocorrência mostra a fonte e o horário.",
+      "As ocorrências vêm do Alerta Rio e do Cemaden (chuva), do INMET (avisos de tempo), do Cemaden-RJ (risco de deslizamento e de cheia por cidade), do Centro de Operações Rio (interdições de túneis e elevados), do Fogo Cruzado (tiroteios), de notícias de jornais do estado com link e de reportes de quem usa o app. Toda ocorrência mostra a fonte e o horário.",
   },
   {
     padrao: /\b(rota|como chegar|chegar|ir de|ir para|trajeto|caminho)\b/,

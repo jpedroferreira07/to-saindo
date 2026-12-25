@@ -253,6 +253,10 @@
 .cel .maplibregl-ctrl-top-right {
   top: calc(var(--cel-topo-seguro) + 116px);
 }
+/* Com o aviso da cidade (44 px + bordas + 10 px de espaço), os créditos e o botão de tema descem para baixo dele. */
+.cel[data-aviso-cidade] .maplibregl-ctrl-top-right {
+  top: calc(var(--cel-topo-seguro) + 172px);
+}
 .cel .maplibregl-ctrl-attrib {
   font-size: 11px;
 }
@@ -263,6 +267,9 @@
   right: 10px;
   z-index: 2;
   box-shadow: var(--sombra-flutuante);
+}
+.cel[data-aviso-cidade] .cel-tema {
+  top: calc(var(--cel-topo-seguro) + 214px);
 }
 .cel-voce {
   width: 18px;
@@ -1528,6 +1535,9 @@
   height: 18px;
   flex: none;
   color: var(--cor-texto-apoio);
+}
+.cel-inicial::first-letter {
+  text-transform: uppercase;
 }
 .cel-info .cel-link {
   margin-left: auto;

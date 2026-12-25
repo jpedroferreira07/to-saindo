@@ -1,6 +1,6 @@
 import type { Evento } from "@/lib/eventos";
 import { localDoEvento } from "@/lib/filtros";
-import { haQuanto, horaDoRio } from "@/lib/eventos";
+import { quandoFoi } from "@/lib/eventos";
 import { CONFIANCA_ROTULO, ROTULO_CATEGORIA, TIPOS, type Confianca, type EventoTipo } from "@/lib/tipos";
 import { Icone, IconeConfianca } from "../icones";
 
@@ -60,7 +60,7 @@ export function Cartao({ evento, agora, onAbrir, onVerNoMapa, compacto = false }
           </figure>
         )}
         <p className="cel-cartao__meta">
-          {localDoEvento(evento)} · {agora ? `${haQuanto(evento.inicio, agora)} · ` : ""}registrado às {horaDoRio(evento.inicio)}
+          {localDoEvento(evento)} · {quandoFoi(evento.inicio, agora)}
         </p>
         {!compacto && <p className="cel-cartao__meta">Fonte: {evento.fonte}</p>}
         <div className="cel-cartao__rodape">

@@ -12,6 +12,7 @@ import { CAPITAL, type Municipio } from "@/lib/municipios";
 import { dentroDoRetanguloDoEstado, type LatLng } from "@/lib/geo";
 import { MODOS, modoPorId, type ModoId } from "@/lib/modos";
 import { GerenteDeSom } from "@/lib/som";
+import { useCidade } from "@/lib/useCidade";
 import { useMinhaRegiao } from "@/lib/useMinhaRegiao";
 import { useTrechoDaRota } from "@/lib/useRotaAoVivo";
 import { useOcorrencias } from "@/lib/useOcorrencias";
@@ -19,6 +20,7 @@ import { useTema } from "@/lib/tema";
 import { BAIRROS } from "@/lib/bairros";
 import { Boasvindas } from "./Boasvindas";
 import { PertoDeMim } from "./PertoDeMim";
+import { AvisoDaCidade } from "./AvisoDaCidade";
 import { BuscaLocal } from "./BuscaLocal";
 import { CartaoOcorrencia } from "./CartaoOcorrencia";
 import { Assistente } from "./celular/Assistente";
@@ -242,6 +244,8 @@ export function App() {
   const selecionado = dados.eventos.find((e) => e.id === selecionadoId) ?? rota?.ocorrencias.find((e) => e.id === selecionadoId) ?? null;
   const cidadeAtual = cidadeDoFiltro(filtros.cidade);
   const bairroAtual = bairroDoFiltro(filtros.cidade, filtros.bairro, dados.eventos);
+  // Estágio e calor valem só para a capital: em outra cidade o aviso não aparece nem é consultado.
+  const situacaoDaCidade = useCidade(entrou && cidadeAtual.ibge === CAPITAL.ibge);
 
   /** Mapa fica à esquerda e Feed à direita: ir para o Feed vai para a direita, voltar para o Mapa vai para a esquerda. */
   function trocarAba(aba: Aba) {
@@ -544,6 +548,7 @@ export function App() {
       </header>
 
       <PertoDeMim local={local} bairroFiltrado={filtros.bairro} />
+      <AvisoDaCidade situacao={situacaoDaCidade} variante="faixa" />
 
       <main id="conteudo" className="principal">
         <section
@@ -693,7 +698,7 @@ export function App() {
           />
           <footer className="rodape">
             <p>
-              Fontes: Alerta Rio, Fogo Cruzado, notícias com link e reportes de usuários, sempre com horário e confiança. Avisos
+              Fontes: Alerta Rio, Centro de Operações Rio (COR), Cemaden, Cemaden-RJ (Defesa Civil), INMET, Fogo Cruzado, notícias com link e reportes de usuários, sempre com horário e confiança. Avisos
               marcados como “exemplo” são fictícios. Mapa: © colaboradores do OpenStreetMap, OpenFreeMap e OpenMapTiles. Rotas:
               OpenRouteService. Em risco real, ligue 190 (polícia) ou 193 (bombeiros).
             </p>
