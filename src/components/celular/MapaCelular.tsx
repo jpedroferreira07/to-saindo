@@ -11,7 +11,7 @@ import { svgDoIcone } from "@/lib/icones-dados";
 import { ZOOM_MAXIMO_AGRUPAR, caminhoParaLinha, eventosParaPontos, grupoAbreComoLista } from "@/lib/mapa-dados";
 import { atualizarHexagonos, instalarHexagonos, mostrarHexagonos } from "../camadaHexagonos";
 import { abrirListaDoGrupo, idsUnicos } from "../listaDoGrupo";
-import { instalarVista3d, mostrarVista3d } from "../vista3d";
+import { BEARING_3D, PITCH_3D, PITCH_MAXIMO, SEMPRE_VISIVEL, clarearPredios, erroSoDaVista3d, instalarVista3d, mostrarVista3d } from "../vista3d";
 import { aplicarEstiloDoMapa } from "@/lib/mapa-estilo";
 import { useTema } from "@/lib/tema";
 import { LISTA_TIPOS, categoriaDo, type Categoria, type EventoTipo } from "@/lib/tipos";
@@ -53,8 +53,6 @@ export interface GuiaNoMapa {
   seguindo: boolean;
 }
 const PITCH_GUIA = 58;
-const PITCH_3D = 55;
-const BEARING_3D = -17;
 const ZOOM_GUIA = 17.2;
 
 export type VistaDoMapa = "marcadores" | "hexagonos";
@@ -168,6 +166,7 @@ export function MapaCelular({ eventos, selecionadoId, onSelecionar, voo, guia = 
         bearing: camera.current?.bearing ?? 0,
         minZoom: 9.5,
         maxZoom: 18,
+        maxPitch: PITCH_MAXIMO,
         maxBounds: ESTADO_BOUNDS as unknown as LngLatBoundsLike,
         // Créditos no alto, à direita: embaixo ficam o painel e as folhas, que cobririam o texto.
         attributionControl: false,
@@ -183,8 +182,8 @@ export function MapaCelular({ eventos, selecionadoId, onSelecionar, voo, guia = 
       return;
     }
     mapa.current = m;
-    m.on("error", () => {
-      if (vivo && !m.loaded()) aoErro.current();
+    m.on("error", (e: unknown) => {
+      if (vivo && !m.loaded() && !erroSoDaVista3d(e)) aoErro.current();
     });
     m.on("load", async () => {
       // Créditos começam recolhidos (só o "i"); tocar abre o texto completo.
@@ -201,6 +200,7 @@ export function MapaCelular({ eventos, selecionadoId, onSelecionar, voo, guia = 
           ),
         );
         if (!vivo) return;
+        instalarVista3d(m, { tema: tema === 1 ? "claro" : "escuro", texto: TEXTO[tema], fundo: FUNDO[tema] });
         m.addSource("rota", { type: "geojson", data: vazio });
         m.addLayer({ id: "rota-borda", type: "line", source: "rota", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": FUNDO[tema], "line-width": 11 } });
         m.addLayer({ id: "rota-linha", type: "line", source: "rota", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": MARCA[tema], "line-width": 6 } });
@@ -234,13 +234,6 @@ export function MapaCelular({ eventos, selecionadoId, onSelecionar, voo, guia = 
           filter: ["!", ["has", "point_count"]],
           // A ponta da gota fica 2 px acima da borda da imagem: o offset leva a ponta exatamente ao ponto da ocorrência.
           layout: { "icon-image": ["get", "icone"], "icon-anchor": "bottom", "icon-offset": [0, 2], "icon-allow-overlap": true },
-        });
-        instalarVista3d(m, {
-          tema: tema === 1 ? "claro" : "escuro",
-          predios: tema === 1 ? ["#dfdcd5", "#d0ccc4", "#c2beb5"] : ["#222832", "#2f3744", "#3d4757"],
-          texto: TEXTO[tema],
-          fundo: FUNDO[tema],
-          antesDe: "grupos",
         });
         mostrarVista3d(m, em3d.current);
         instalarHexagonos(m, { tinta: TEXTO[tema], fundo: FUNDO[tema] }, () => eventosAgora.current);
@@ -371,6 +364,12 @@ export function MapaCelular({ eventos, selecionadoId, onSelecionar, voo, guia = 
     if (m.getPitch() !== pitch || m.getBearing() !== bearing) m.easeTo({ pitch, bearing, duration: 800 });
   }, [vista3d, escolhendo, pronto]);
 
+  // Com rota, os prédios ficam translúcidos para não esconder a linha.
+  const temRota = rota !== null;
+  useEffect(() => {
+    if (pronto && mapa.current) clarearPredios(mapa.current, temRota);
+  }, [temRota, pronto]);
+
   // Câmera do guia: centro na pessoa (um pouco abaixo do meio da tela, para ver mais da frente), rumo e inclinação.
 
   const guiaPosicao = guia?.posicao;
@@ -396,7 +395,6 @@ export function MapaCelular({ eventos, selecionadoId, onSelecionar, voo, guia = 
       offset: [0, altura * 0.22],
       duration: 900,
       easing: (t) => t,
-      essential: true,
     });
   }, [pronto, guiaAtivo, guiaSeguindo, guiaPosicao, guiaRumo]);
 
@@ -405,8 +403,8 @@ export function MapaCelular({ eventos, selecionadoId, onSelecionar, voo, guia = 
     vooFeito.current = voo.chave;
     mapa.current.flyTo(
       voo.cascata
-        ? { center: [voo.lng, voo.lat], zoom: voo.zoom ?? 15, speed: 1.1, curve: 1.7, maxDuration: 2600, essential: true }
-        : { center: [voo.lng, voo.lat], zoom: voo.zoom ?? 15, speed: 1.6, curve: 1.2, maxDuration: 1600, essential: true },
+        ? { center: [voo.lng, voo.lat], zoom: voo.zoom ?? 15, speed: 1.1, curve: 1.7, maxDuration: 2600 }
+        : { center: [voo.lng, voo.lat], zoom: voo.zoom ?? 15, speed: 1.6, curve: 1.2, maxDuration: 1600 },
     );
   }, [voo, pronto]);
 
@@ -427,8 +425,8 @@ export function MapaCelular({ eventos, selecionadoId, onSelecionar, voo, guia = 
     const primeiro = rota.caminho[0];
     const ultimo = rota.caminho[rota.caminho.length - 1];
     const marcas = [
-      new maplibregl.Marker({ element: inicio }).setLngLat([primeiro[1], primeiro[0]]).addTo(m),
-      new maplibregl.Marker({ element: fim, anchor: "bottom" }).setLngLat([ultimo[1], ultimo[0]]).addTo(m),
+      new maplibregl.Marker({ element: inicio, ...SEMPRE_VISIVEL }).setLngLat([primeiro[1], primeiro[0]]).addTo(m),
+      new maplibregl.Marker({ element: fim, anchor: "bottom", ...SEMPRE_VISIVEL }).setLngLat([ultimo[1], ultimo[0]]).addTo(m),
     ];
 
     // Enquadra a rota na parte do mapa que sobra acima da folha "Como chegar".
@@ -498,7 +496,7 @@ export function MapaCelular({ eventos, selecionadoId, onSelecionar, voo, guia = 
     if (!m || !pronto || !usuario) return;
     const el = document.createElement("div");
     el.className = "cel-voce";
-    const marca = new maplibregl.Marker({ element: el }).setLngLat([usuario[1], usuario[0]]).addTo(m);
+    const marca = new maplibregl.Marker({ element: el, ...SEMPRE_VISIVEL }).setLngLat([usuario[1], usuario[0]]).addTo(m);
     return () => {
       marca.remove();
     };

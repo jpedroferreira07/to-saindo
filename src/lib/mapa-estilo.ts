@@ -15,6 +15,16 @@ const VIA_PRINCIPAL = /motorway|trunk|primary/;
 /** Zoom a partir do qual os contornos dos prédios aparecem (os tiles têm todos os prédios desde o 13). */
 const PREDIO_ZOOM_MIN = 13;
 
+/** Marca das camadas que o app acrescenta em cima de uma fonte do mapa de base: elas têm cor própria. */
+export const CAMADA_DO_APP = { metadata: { "to-saindo:camada": true } } as const;
+
+/** Só o mapa de base é recolorido: balões, grupos, rota e vista 3D definem as próprias cores. */
+function ehDoMapaDeBase(layer: { type: string; source?: unknown; metadata?: unknown }): boolean {
+  if (layer.type === "background") return true;
+  if (layer.source !== "openmaptiles") return false;
+  return !(layer.metadata as Record<string, unknown> | undefined)?.["to-saindo:camada"];
+}
+
 export function aplicarEstiloDoMapa(map: MapLibreMap) {
   const c = {
     base: cor("--mapa-base"),
@@ -28,6 +38,7 @@ export function aplicarEstiloDoMapa(map: MapLibreMap) {
   };
 
   for (const layer of map.getStyle().layers ?? []) {
+    if (!ehDoMapaDeBase(layer)) continue;
     const id = layer.id;
     const fonte = "source-layer" in layer ? layer["source-layer"] : undefined;
     try {
@@ -42,7 +53,11 @@ export function aplicarEstiloDoMapa(map: MapLibreMap) {
           map.setPaintProperty(id, "fill-color", c.predio);
           map.setPaintProperty(id, "fill-outline-color", c.contorno);
           map.setLayerZoomRange(id, PREDIO_ZOOM_MIN, 24);
-        } else map.setPaintProperty(id, "fill-color", c.base);
+        } else {
+          // O calçadão do estilo liberty é uma hachura branca (imagem): ignorava a cor e virava uma mancha no tema escuro.
+          if (fonte === "transportation") map.setPaintProperty(id, "fill-pattern", undefined);
+          map.setPaintProperty(id, "fill-color", c.base);
+        }
       } else if (layer.type === "fill-extrusion") {
         // visão de cima, sem prédios 3D
         map.setLayoutProperty(id, "visibility", "none");

@@ -6,7 +6,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 
 // O bundler reescreve o caminho do worker; aponta para a cópia estática em public/maplibre (versão 6.20.0).
 maplibregl.setWorkerUrl("/maplibre/maplibre-gl-worker.mjs");
-import { instalarVista3d, mostrarVista3d } from "./vista3d";
+import { BEARING_3D, PITCH_3D, PITCH_MAXIMO, SEMPRE_VISIVEL, clarearPredios, erroSoDaVista3d, instalarVista3d, mostrarVista3d } from "./vista3d";
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { ESTADO_BOUNDS, RIO_CENTRO, type LatLng } from "@/lib/geo";
 import { svgDoIcone } from "@/lib/icones-dados";
@@ -30,9 +30,8 @@ interface CoresDoMapa {
   sobreCategoria: string;
   sobreMarca: string;
   categoria: Record<Categoria, string>;
-  predios: [string, string, string];
 }
-function lerCores(tema: Tema): CoresDoMapa {
+function lerCores(): CoresDoMapa {
   const css = getComputedStyle(document.documentElement);
   const v = (nome: string) => css.getPropertyValue(nome).trim();
   return {
@@ -42,11 +41,8 @@ function lerCores(tema: Tema): CoresDoMapa {
     sobreCategoria: v("--cor-sobre-categoria"),
     sobreMarca: v("--cor-sobre-marca"),
     categoria: { seguranca: v("--cat-seguranca"), mobilidade: v("--cat-mobilidade"), clima: v("--cat-clima"), zeladoria: v("--cat-zeladoria"), geral: v("--cat-geral") },
-    predios: tema === "claro" ? ["#dfdcd5", "#d0ccc4", "#c2beb5"] : ["#222832", "#2f3744", "#3d4757"],
   };
 }
-const PITCH_3D = 58;
-const BEARING_3D = -17;
 /** Tempo de uma volta do veículo pela rota, por meio. */
 const VOLTA_MS: Record<ModoId, number> = { carro: 7000, moto: 6000, bike: 12000, onibus: 9000, metro: 6000, vlt: 10000, trem: 8000, barca: 11000 };
 
@@ -169,7 +165,7 @@ export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, 
     if (!caixa.current) return;
     let vivo = true;
     let espera = 0;
-    const c = lerCores(tema);
+    const c = lerCores();
     cores.current = c;
     const m = new maplibregl.Map({
       container: caixa.current,
@@ -178,6 +174,7 @@ export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, 
       zoom: vista.current?.zoom ?? 11.2,
       minZoom: 9.5,
       maxZoom: 18,
+      maxPitch: PITCH_MAXIMO,
       pitch: vista.current?.pitch ?? (em3d.current ? PITCH_3D : 0),
       bearing: vista.current?.bearing ?? (em3d.current ? BEARING_3D : 0),
       maxBounds: ESTADO_BOUNDS as unknown as LngLatBoundsLike,
@@ -187,8 +184,8 @@ export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, 
     });
     m.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "bottom-right");
 
-    m.on("error", () => {
-      if (vivo && !m.loaded()) aoErro.current();
+    m.on("error", (e: unknown) => {
+      if (vivo && !m.loaded() && !erroSoDaVista3d(e)) aoErro.current();
     });
 
     m.on("load", async () => {
@@ -205,10 +202,8 @@ export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, 
         );
         if (!vivo) return;
 
-        const primeiroTexto = m.getStyle().layers.find((l: { type: string }) => l.type === "symbol")?.id;
-
         // Prédios, relevo dos morros, céu e pontos marcantes: nascem desligados e o efeito de `vista3d` os liga.
-        instalarVista3d(m, { tema, predios: c.predios, texto: c.texto, fundo: c.fundo, antesDe: primeiroTexto });
+        instalarVista3d(m, { tema, texto: c.texto, fundo: c.fundo });
 
         m.addSource("rota", { type: "geojson", data: vazio });
         m.addLayer({ id: "rota-borda", type: "line", source: "rota", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": c.fundo, "line-width": 10 } });
@@ -359,10 +354,10 @@ export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, 
     if (!m || !pronto || !voarPara || !visivel || vooAplicado.current === voarPara.chave) return;
     vooAplicado.current = voarPara.chave;
     m.resize();
+    // Sem `essential`: quem pede menos movimento no sistema chega direto ao lugar, sem o voo.
     const camera = {
       pitch: em3d.current && !escolhendo.current ? PITCH_3D : 0,
       bearing: em3d.current && !escolhendo.current ? BEARING_3D : 0,
-      essential: true,
     };
     if (voarPara.limites) {
       m.fitBounds(voarPara.limites as LngLatBoundsLike, { ...camera, padding: { top: 190, bottom: 140, left: 100, right: 100 }, maxZoom: voarPara.zoom ?? 16.5, duration: 1600 });
@@ -375,6 +370,12 @@ export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, 
   useEffect(() => {
     if (visivel) mapa.current?.resize();
   }, [visivel]);
+
+  /* Com rota, os prédios ficam translúcidos para não esconder a linha. */
+  const temRota = rota !== null;
+  useEffect(() => {
+    if (pronto && mapa.current) clarearPredios(mapa.current, temRota);
+  }, [temRota, pronto]);
 
   /* Rota desenhada, com A e B. */
   useEffect(() => {
@@ -429,8 +430,8 @@ export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, 
     if (painelEl) observador.observe(painelEl);
     pontoA.current = elementoDoPonto("A");
     const marcas: Marker[] = [
-      new maplibregl.Marker({ element: pontoA.current }).setLngLat([a[1], a[0]]).addTo(m),
-      new maplibregl.Marker({ element: elementoDoPonto("B") }).setLngLat([b[1], b[0]]).addTo(m),
+      new maplibregl.Marker({ element: pontoA.current, ...SEMPRE_VISIVEL }).setLngLat([a[1], a[0]]).addTo(m),
+      new maplibregl.Marker({ element: elementoDoPonto("B"), ...SEMPRE_VISIVEL }).setLngLat([b[1], b[0]]).addTo(m),
     ];
     return () => {
       observador.disconnect();
@@ -453,7 +454,7 @@ export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, 
   useEffect(() => {
     const m = mapa.current;
     if (!m || !pronto || !rota) return;
-    const marca = new maplibregl.Marker({ element: elementoDoVeiculo(modo, cores.current?.sobreMarca ?? "#0e1116"), pitchAlignment: "viewport" });
+    const marca = new maplibregl.Marker({ element: elementoDoVeiculo(modo, cores.current?.sobreMarca ?? "#0e1116"), pitchAlignment: "viewport", ...SEMPRE_VISIVEL });
     const inicio = performance.now();
     const volta = VOLTA_MS[modo];
     let quadro = 0;
@@ -476,7 +477,7 @@ export function MapaRio({ eventos, selecionadoId, onSelecionar, voarPara, rota, 
     if (!m || !pronto || !usuario) return;
     const el = document.createElement("div");
     el.className = "ponto-usuario";
-    const marca = new maplibregl.Marker({ element: el }).setLngLat([usuario[1], usuario[0]]).addTo(m);
+    const marca = new maplibregl.Marker({ element: el, ...SEMPRE_VISIVEL }).setLngLat([usuario[1], usuario[0]]).addTo(m);
     return () => {
       marca.remove();
     };
