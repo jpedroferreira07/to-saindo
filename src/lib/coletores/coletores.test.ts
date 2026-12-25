@@ -196,6 +196,39 @@ describe("Notícias", () => {
     expect(classificar("Prefeitura anuncia novo parque")).toBeNull();
   });
 
+  // Manchetes reais de dezembro de 2026 que entravam no mapa como ocorrência confirmada.
+  it.each([
+    "Clínica de estética é interditada durante fiscalização em Madureira",
+    "Ferro-velho em São João de Meriti é interditado após denúncias anônimas",
+    "Tráfego na RJ-145 é liberado em meia pista após interdição em Valença",
+    "RJ-157 é reaberta em Barra Mansa após interdição por deslizamento",
+    "Serra de Teresópolis será totalmente interditada nesta segunda-feira",
+    "Arrastão da Dengue chega aos bairros City Petrópolis e Jardim Ipanema neste sábado",
+    "Homem inventa assalto para tentar receber ressarcimento de banco e acaba preso em Piraí (RJ)",
+    "Barra do Piraí inicia obras para reduzir alagamentos em Ipiabas",
+    "Caçamba do programa Jogue Limpo transborda e acumula lixo em rua de Duque de Caxias",
+    "Mãe e filha vítimas de atropelamento serão sepultadas em Maricá nesta quarta-feira",
+    "Polícia investiga atropelamento que matou ciclista no Leblon",
+    "Obreiro baleado na porta de igreja em Cabo Frio morre após cinco dias internado",
+    "Montanhista morre após acidente durante rapel em Teresópolis",
+  ])("não é ocorrência de agora: %s", (titulo) => {
+    expect(classificar(titulo)).toBeNull();
+  });
+
+  it.each([
+    ["Carreta tomba e interdita pista da Serra das Araras, em Piraí", "transito"],
+    ["Avenida Atlântica é interditada para shows gratuitos em Copacabana", "transito"],
+    ["Deslizamento de terra interdita a RJ-157 em Barra Mansa após chuva", "transito"],
+    ["Rio Muriaé transborda em trecho da Beira-Rio, no Centro de Itaperuna", "alagamento"],
+    ["Motoristas voltam na contramão durante arrastão na avenida Brasil, em Guadalupe, no Rio", "assalto"],
+    ["Intenso tiroteio entre facções assusta comunidade em Bangu; veja vídeo", "tiroteio"],
+    ["Delegado é baleado durante uma ação da própria Polícia Civil em Niterói", "tiroteio"],
+    ["Motociclista morre em acidente com carro na BR-040, em Petrópolis", "acidente"],
+    ["Deslizamento de terra destrói casa em Barra do Piraí", "outro"],
+  ])("continua entrando: %s", (titulo, tipo) => {
+    expect(classificar(titulo)?.tipo).toBe(tipo);
+  });
+
   it("acha o bairro como palavra inteira e exige sinal do Rio para 'Centro'", () => {
     expect(bairroCitado(normalizar("Alagamento em Copacabana"))?.nome).toBe("Copacabana");
     expect(bairroCitado(normalizar("Acidente no centro de Manaus"))).toBeNull();
@@ -225,16 +258,18 @@ describe("Notícias", () => {
     });
   });
 
-  it("aceita notícia de até 24 h e ela fica no mapa até 24 h depois de publicada", () => {
+  it("a notícia vale por um tempo próprio de cada tipo e, passado ele, nem entra", () => {
     const agora = new Date("2026-11-28T18:00:00Z");
     const xml = `<rss><channel>
-      ${rss("Tiroteio no Complexo da Maré fecha a Linha Vermelha", "Sat, 28 Nov 2026 00:00:00 GMT", "velha-18h")}
-      ${rss("Assalto em Copacabana assusta moradores", "Fri, 27 Nov 2026 16:00:00 GMT", "velha-26h")}
+      ${rss("Tiroteio no Complexo da Maré fecha a Linha Vermelha", "Sat, 28 Nov 2026 13:00:00 GMT", "de-5h")}
+      ${rss("Assalto em Botafogo assusta moradores", "Sat, 28 Nov 2026 11:00:00 GMT", "de-7h")}
+      ${rss("Assalto em Copacabana assusta moradores", "Fri, 27 Nov 2026 16:00:00 GMT", "de-26h")}
     </channel></rss>`;
     const { linhas } = lerNoticias(xml, agora);
     expect(linhas).toHaveLength(1);
-    expect(linhas[0]).toMatchObject({ tipo: "tiroteio", expira_em: "2026-11-29T00:00:00.000Z" });
-    // tipo que já dura mais que 24 h (buraco: 72 h) mantém a validade dele
+    expect(linhas[0]).toMatchObject({ tipo: "tiroteio", expira_em: "2026-11-28T19:00:00.000Z" });
+    expect(expiraNoticia("transito", "2026-11-28T00:00:00.000Z")).toBe("2026-11-28T12:00:00.000Z");
+    // tipo que já dura mais (buraco: 72 h) mantém a validade dele
     expect(expiraNoticia("buraco", "2026-11-28T00:00:00.000Z")).toBe("2026-12-01T00:00:00.000Z");
   });
 });

@@ -116,7 +116,7 @@ const SOBRE_APP: ReadonlyArray<{ padrao: RegExp; texto: string }> = [
   {
     padrao: /\b(expira|some|sumiu|quanto tempo|validade|dura)\b/,
     texto:
-      "Cada ocorrência some sozinha depois de um tempo: trânsito e acidente em 2 h, tiroteio, assalto e transporte em 3 h, chuva e alagamento em 6 h, árvore caída em 24 h, luz queimada e buraco em 72 h. Notícias ficam até 24 h.",
+      "Cada ocorrência some sozinha depois de um tempo: trânsito e acidente em 2 h, tiroteio, assalto e transporte em 3 h, chuva e alagamento em 6 h, árvore caída em 24 h, luz queimada e buraco em 72 h. Vinda de notícia, dura mais: tiroteio, assalto e acidente ficam 6 h; trânsito e alagamento, 12 h.",
   },
   {
     padrao: /\b(o que e|como funciona|para que serve|sobre o app|quem fez|tô saindo|to saindo)\b/,

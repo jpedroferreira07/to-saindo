@@ -13,17 +13,30 @@ import { FONTES_NOTICIAS, FONTE_CAPITAL, type FonteNoticia } from "./fontes-noti
  * Notícia sem município identificável é descartada: errar o lugar é pior que perder a notícia.
  */
 
-/**
- * Notícias das últimas 24 horas viram ocorrência; o resto é história, não alerta.
- * A notícia também fica no mapa até 24 h depois de publicada: pela validade do tipo (tiroteio 3 h, trânsito 2 h)
- * uma notícia de 10 h atrás já entraria vencida e nunca apareceria.
- */
+/** Notícia com mais de 24 horas é história, não alerta, qualquer que seja o tipo. */
 export const MAX_IDADE_H = 24;
 
-/** Validade de uma ocorrência vinda de notícia: a do tipo ou 24 h depois da publicação, o que for mais tarde. */
+/**
+ * Por quantas horas depois de publicada uma notícia vale como ocorrência. É mais que a validade do tipo, porque o jornal
+ * publica depois do fato, mas não um dia inteiro: um assalto das 8h não pode seguir no mapa à noite como se fosse agora.
+ * Trânsito e alagamento ganham mais tempo: a via interditada de manhã costuma seguir assim à tarde.
+ * Tipo fora desta tabela (árvore 24 h, luz e buraco 72 h) usa a própria validade.
+ */
+const JANELA_NOTICIA_H: Partial<Record<EventoTipo, number>> = {
+  tiroteio: 6,
+  assalto: 6,
+  acidente: 6,
+  transporte: 6,
+  transito: 12,
+  chuva: 12,
+  alagamento: 12,
+  outro: 12,
+};
+
+/** Validade de uma ocorrência vinda de notícia: a do tipo ou a janela acima, o que for mais tarde. */
 export function expiraNoticia(tipo: EventoTipo, publicadoEm: string): string {
   const doTipo = Date.parse(expiraEm(tipo, publicadoEm));
-  const janela = Date.parse(publicadoEm) + MAX_IDADE_H * 3_600_000;
+  const janela = Date.parse(publicadoEm) + (JANELA_NOTICIA_H[tipo] ?? 0) * 3_600_000;
   return new Date(Math.max(doTipo, janela)).toISOString();
 }
 
@@ -141,6 +154,8 @@ export function candidatasDeNoticias(xml: string, agora: Date, fonte: FonteNotic
     const classe = classificar(item.titulo);
     const local = classe ? municipioCitado(normalizar(item.titulo), fonte) : null;
     if (!classe || !local) continue;
+    const expira = expiraNoticia(classe.tipo, item.publicadoEm);
+    if (Date.parse(expira) <= agora.getTime()) continue;
     // A mesma notícia reproduzida por vários veículos: fica só a primeira por tipo e lugar.
     const chave = `${classe.tipo}|${local.municipio.ibge}|${local.bairro}`;
     if (vistos.has(chave)) continue;
@@ -158,7 +173,7 @@ export function candidatasDeNoticias(xml: string, agora: Date, fonte: FonteNotic
       municipio: local.municipio.nome,
       municipio_ibge: local.municipio.ibge,
       inicio: item.publicadoEm,
-      expira_em: expiraNoticia(classe.tipo, item.publicadoEm),
+      expira_em: expira,
       fonte: (item.veiculo ?? fonte.nome).slice(0, 60),
       url: /^https?:\/\//.test(item.link) ? item.link : null,
       origem: "noticia",
