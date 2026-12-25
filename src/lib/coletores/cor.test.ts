@@ -20,7 +20,7 @@ Sentido: </strong>Santa Cruz</p>
 Observação: </strong>como alternativa, usar o tablado superior.</p>
 <h4>Orientação aos condutores</h4>`;
 
-/** 22h de 22/12 no Rio: as interdições começam em até 3 h. */
+/** 22h de 22/12 no Rio: as interdições da noite estão para começar. */
 const NOITE = new Date("2026-12-23T01:00:00Z");
 
 describe("Interdições do COR", () => {
@@ -50,7 +50,7 @@ describe("Interdições do COR", () => {
   });
 
   it("só aparece perto da hora e some quando termina", () => {
-    expect(lerInterdicoes([post(TITULO, CORPO)], new Date("2026-12-22T18:00:00Z")).linhas).toHaveLength(0);
+    expect(lerInterdicoes([post(TITULO, CORPO)], new Date("2026-12-22T17:00:00Z")).linhas).toHaveLength(0);
     const madrugada = lerInterdicoes([post(TITULO, CORPO)], new Date("2026-12-23T07:15:00Z")).linhas; // 4h15
     expect(madrugada.map((l) => l.bairro)).toEqual(["Humaitá", "Joá"]);
     expect(lerInterdicoes([post(TITULO, CORPO)], new Date("2026-12-23T09:00:00Z")).linhas).toHaveLength(0);

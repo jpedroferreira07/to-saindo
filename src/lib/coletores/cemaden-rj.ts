@@ -8,8 +8,11 @@ import { baixarTexto, filtrarValidas, textoDoXml, type Coleta } from "./comum";
  */
 const PAINEL = "https://painelcemadenrj.defesacivil.rj.gov.br/monitoramento/v2/municipio/";
 const FONTE = "Cemaden-RJ (Defesa Civil)";
-/** O nível vale até mudar, e a linha é renovada a cada coleta. Curto para sumir logo do mapa quando o risco baixa. */
-const VALIDADE_H = 2;
+/**
+ * O nível vale até mudar, e a linha é renovada a cada coleta. A validade cobre o intervalo entre coletas (na prática, mais de 6 h);
+ * quando o risco baixa, a linha sai na hora por `encerrados`, sem esperar vencer.
+ */
+const VALIDADE_H = 9;
 
 export type TipoDeRisco = "deslizamento" | "hidrologico";
 
@@ -39,14 +42,18 @@ export function lerRiscos(html: string, tipo: TipoDeRisco, agora: Date): Coleta 
   const { url, de } = RISCOS[tipo];
   const candidatas: unknown[] = [];
   const avisos: string[] = [];
+  const encerrados: string[] = [];
   let lidas = 0;
   for (const [, tr] of html.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)) {
     const [cidade, , risco, quando] = [...tr.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map((m) => textoDoXml(m[1]));
     if (!cidade || !risco) continue;
     lidas++;
     const nivel = NIVEIS[normalizar(risco)];
-    if (nivel === null) continue;
     const municipio = municipioPorNome(cidade);
+    if (nivel === null) {
+      if (municipio) encerrados.push(`${tipo}-${municipio.ibge}`);
+      continue;
+    }
     if (nivel === undefined || !municipio) {
       avisos.push(`Cemaden-RJ: não reconhecido, "${cidade}: ${risco}"`.slice(0, 200));
       continue;
@@ -72,7 +79,7 @@ export function lerRiscos(html: string, tipo: TipoDeRisco, agora: Date): Coleta 
   }
   // Sem nenhuma linha a página mudou (ou caiu): isso não pode passar por "nenhuma cidade em risco".
   if (lidas === 0) throw new Error(`Cemaden-RJ: página de ${de} fora do formato esperado (tabela não encontrada)`);
-  return { ...filtrarValidas(FONTE, candidatas, agora), avisos };
+  return { ...filtrarValidas(FONTE, candidatas, agora), avisos, encerrados };
 }
 
 export async function coletarCemadenRj(agora: Date): Promise<Coleta> {
@@ -87,6 +94,7 @@ export async function coletarCemadenRj(agora: Date): Promise<Coleta> {
     fonte: FONTE,
     linhas: boas.flatMap((c) => c.linhas),
     descartadas: boas.reduce((s, c) => s + c.descartadas, 0),
+    encerrados: boas.flatMap((c) => c.encerrados ?? []),
     avisos: [...falhas, ...boas.flatMap((c) => c.avisos ?? [])],
   };
 }

@@ -35,7 +35,19 @@ interface ResultadoFonte {
   avisos?: string[];
 }
 
-async function gravar(coleta: Coleta): Promise<ResultadoFonte> {
+/** Tira do mapa o que a fonte diz que acabou. Falha aqui não perde a coleta: a linha vence sozinha pela validade. */
+async function encerrar({ fonte, encerrados }: Coleta): Promise<string[]> {
+  if (!encerrados?.length) return [];
+  const agora = new Date().toISOString();
+  const { error } = await clienteServico().from("events").update({ expira_em: agora }).eq("fonte", fonte).in("id_externo", encerrados).gt("expira_em", agora);
+  if (!error) return [];
+  console.error(`[api/coletar] ${fonte}: encerrar:`, error.message);
+  return [`${fonte}: não foi possível encerrar avisos antigos (${error.message})`];
+}
+
+async function gravar(lida: Coleta): Promise<ResultadoFonte> {
+  const falhas = await encerrar(lida);
+  const coleta: Coleta = falhas.length ? { ...lida, avisos: [...(lida.avisos ?? []), ...falhas] } : lida;
   if (coleta.linhas.length === 0) return { fonte: coleta.fonte, inseridos: 0, ignorados: coleta.descartadas, avisos: coleta.avisos };
   const { error, count } = await clienteServico()
     .from("events")

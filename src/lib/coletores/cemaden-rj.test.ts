@@ -11,15 +11,17 @@ const pagina = (...linhas: string[]) =>
 describe("Risco por município (Cemaden-RJ)", () => {
   it("mostra só de moderado para cima, com a hora da última atualização", () => {
     const html = pagina(linha("TRÊS RIOS", "MUITO BAIXO"), linha("NITERÓI", "BAIXO"), linha("PETRÓPOLIS", "ALTO"), linha("ANGRA DOS REIS", "MUITO ALTO"), linha("MAGÉ", "MODERADO"));
-    const { linhas, avisos } = lerRiscos(html, "deslizamento", AGORA);
+    const { linhas, avisos, encerrados } = lerRiscos(html, "deslizamento", AGORA);
     expect(avisos).toEqual([]);
+    // O que está baixo encerra o aviso que por acaso ainda esteja no mapa.
+    expect(encerrados).toEqual(["deslizamento-3306008", "deslizamento-3303302"]);
     expect(linhas.map((l) => [l.municipio, l.severidade])).toEqual([["Petrópolis", 2], ["Angra dos Reis", 3], ["Magé", 1]]);
     expect(linhas[0]).toMatchObject({
       tipo: "chuva",
       titulo: "Risco alto de deslizamento em Petrópolis",
       bairro: "Petrópolis",
       inicio: "2026-12-25T09:57:13.000Z",
-      expira_em: "2026-12-25T17:00:00.000Z",
+      expira_em: "2026-12-26T00:00:00.000Z",
       confianca: "oficial",
       id_externo: "deslizamento-3303906",
     });

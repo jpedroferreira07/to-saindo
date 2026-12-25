@@ -11,8 +11,11 @@ import { baixarTexto, filtrarValidas, textoDoXml, type Coleta } from "./comum";
 export const URL_COR =
   "https://cor.rio/wp-json/wp/v2/posts?per_page=20&search=interdi&orderby=date&order=desc&_fields=id,date,title,link,content";
 const FONTE = "COR Rio";
-/** A interdição da noite sai no fim da manhã: antes disto ela ainda não interessa a quem vai sair agora. */
-const ANTECEDENCIA_H = 3;
+/**
+ * A interdição da noite entra no fim da tarde, para quem vai sair e voltar tarde; o cartão diz "começa às 23h30".
+ * A folga também cobre a coleta agendada, que na prática chega a passar mais de 6 h sem rodar.
+ */
+const ANTECEDENCIA_H = 8;
 /** Uma interdição de manutenção dura uma madrugada. Mais que isto é erro de leitura. */
 const MAX_DURACAO_H = 12;
 /** O post sai no dia ou na véspera; noite mais distante que isto é data lida errado. */
@@ -141,7 +144,7 @@ function sentidoDaLinha(linhas: readonly string[], i: number): string | null {
 }
 
 /**
- * Converte os posts em linhas de `events`: uma por via e noite, das 3 h antes do início até a liberação prevista.
+ * Converte os posts em linhas de `events`: uma por via e noite, das 8 h antes do início até a liberação prevista.
  * Entram só os avisos de túneis e elevados, que têm formato fixo. Os de eventos (corrida, jogo) variam demais e ficam de fora.
  */
 export function lerInterdicoes(posts: readonly unknown[], agora: Date): Coleta {

@@ -35,6 +35,8 @@ export interface Coleta {
   descartadas: number;
   /** Fontes ou itens que falharam sem derrubar a coleta (ex.: um jornal fora do ar). */
   avisos?: string[];
+  /** `id_externo` de avisos que a fonte diz que acabaram antes da validade (ex.: o risco baixou): saem do mapa já nesta coleta. */
+  encerrados?: string[];
 }
 
 /**
